@@ -1,0 +1,20 @@
+.tool-nav {
+  grid-area: navigation;
+  justify-self: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #d6dfd4;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.tool-nav a {
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #637168;
+  text-decoration: none;
+  font: 500 14px/1.4 system-ui, sans-serif;
+}
+.tool-nav a:hover { background: #eaf0e3; color: #1e4840; }
+.tool-nav a[aria-current="page"] { background: #1e4840; color: #fffefa; }

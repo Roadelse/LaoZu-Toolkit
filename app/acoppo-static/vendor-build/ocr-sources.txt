@@ -1,0 +1,9 @@
+ONNX Runtime Web 1.22.0 (MIT)
+https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.22.0.tgz
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+The WASM binary is stored as gzip. The JavaScript files come from the npm distribution.
+
+PaddleOCR PP-OCRv6_tiny_rec_onnx, revision 2612ab37152ae0a677521bae4e1e3d4fb4cf7c30 (Apache-2.0)
+https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx/tree/2612ab37152ae0a677521bae4e1e3d4fb4cf7c30
+The unchanged model is stored as gzip. characters.json contains the CTC dictionary
+from inference.yml, with a blank class prepended and the space class appended.

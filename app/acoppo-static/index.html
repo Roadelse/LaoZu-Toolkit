@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193e34">
+  <title>前辈机缘 · 老祖工具箱</title>
+  <link rel="stylesheet" href="./style.css?v=20261212-standalone">
+  <link rel="stylesheet" href="./tool-shell.css">
+  <script defer src="./fates.js"></script>
+  <script defer src="./app.js?v=20261208-sequential-decode"></script>
+</head>
+<body>
+  <header class="tool-header">
+    <div class="tool-header-inner">
+      <a class="tool-brand" href="./" aria-label="前辈机缘首页"><span class="tool-seal" aria-hidden="true">祖</span>老祖工具箱</a>
+      <!-- site-navigation -->
+      <div class="tool-actions">
+        <button class="ancestor-primary" id="ancestors-open" type="button" aria-haspopup="dialog" aria-controls="ancestors">前辈清单</button>
+        <button class="rules-button" id="rules-open" type="button"><span aria-hidden="true">?</span> 传功规则</button>
+        <button class="settings-button" id="settings-open" type="button" aria-label="设置" aria-haspopup="dialog" title="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3h4l.55 2.5 1.5.85 2.44-.77 2 3.46-1.88 1.73v1.73l1.88 1.73-2 3.46-2.44-.77-1.5.85L14 20.3h-4l-.55-2.53-1.5-.85-2.44.77-2-3.46 1.88-1.73v-1.73L3.51 9.04l2-3.46 2.44.77 1.5-.85z"/>
+            <circle cx="12" cy="11.65" r="3.05"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="tool-hero hero">
+      <div class="hero-copy">
+        <h1>后天机缘图谱</h1>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div id="hero-tree" class="hero-tree"></div>
+    </section>
+    <section class="forest" aria-labelledby="forest-title">
+      <div class="section-head">
+        <h2 id="forest-title">机缘树总览</h2>
+        <div class="search-wrap" role="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+          <input id="query" type="search" role="combobox" placeholder="搜索机缘名称…" aria-label="搜索机缘名称" aria-autocomplete="list" aria-controls="matches" aria-expanded="false" autocomplete="off">
+          <kbd aria-hidden="true">/</kbd>
+          <div class="search-popup" hidden><div id="matches" role="listbox" aria-label="匹配的机缘"></div><p id="empty" hidden>没有找到同名机缘，试试名称中的一个字。</p></div>
+        </div>
+      </div>
+      <div class="forest-filters">
+        <div class="badge-toolbar">
+          <div id="filters" role="group" aria-label="按机缘树类别筛选"></div>
+          <div id="attribute-filters" class="badge-options" role="group" aria-label="按属性筛选"></div>
+          <div class="badge-section">
+            <div class="type-stage">
+              <div id="type-filters" class="badge-options" role="group" aria-label="按装备形态筛选"></div>
+              <svg id="pair-arcs" aria-label="双形态筛选"></svg>
+            </div>
+            <span id="pair-hint" role="status"></span>
+          </div>
+        </div>
+        <div class="effect-toolbar">
+          <div class="filter-tools">
+            <button class="filter-tool filter-help-button" id="filter-help-open" type="button" aria-label="筛选说明" aria-haspopup="dialog" aria-controls="filter-help" title="筛选说明">
+              <span aria-hidden="true">?</span>
+            </button>
+            <label class="filter-toggle" title="隐藏无匹配词条的树">
+              <input type="checkbox" id="hide-unmatched-trees" aria-label="隐藏无匹配词条的树">
+              <svg class="filter-tool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <g transform="rotate(-90 12 12)">
+                  <path d="M12 8v5m-7 3v-3h14v3m-7-3v3"/>
+                  <rect x="9.5" y="3" width="5" height="5" rx="1"/>
+                  <rect x="3" y="16" width="4" height="4" rx="1"/>
+                  <rect x="10" y="16" width="4" height="4" rx="1"/>
+                  <rect x="17" y="16" width="4" height="4" rx="1"/>
+                </g>
+              </svg>
+            </label>
+            <label class="filter-toggle" id="owned-fates-toggle" title="导入前辈录屏后可高亮已有机缘">
+              <input type="checkbox" id="highlight-owned-fates" aria-label="高亮前辈已有机缘" aria-controls="trees" disabled>
+              <svg class="filter-tool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 5H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h9m-5-9h4m-4 4h2"/>
+                <path d="m13.5 15 2.5 2.5 5-5M7 2.5h5V7H7z"/>
+              </svg>
+            </label>
+            <button class="filter-tool clear-terms-button" id="clear-effect-filters" type="button" aria-label="清除词条筛选" aria-controls="effect-options" title="清除词条筛选" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4h17l-7 8v2m-3 6-2-1v-7L3 4Z"/>
+                <path d="m15 16 5 5m0-5-5 5"/>
+              </svg>
+            </button>
+          </div>
+          <section class="effect-filters" aria-label="机缘词条">
+            <div id="effect-options" role="group" aria-label="机缘词条筛选"></div>
+          </section>
+        </div>
+      </div>
+      <div id="trees" data-columns="3"></div>
+    </section>
+  </main>
+  <div id="fate-owners" class="fate-owners" role="tooltip" hidden>
+    <header class="fate-owners-heading"><span id="fate-owners-name"></span><span id="fate-owners-count"></span></header>
+    <ul id="fate-owners-list"></ul>
+  </div>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <header class="panel-head"><h2 id="detail-title">后天机缘树</h2><button class="close" aria-label="关闭机缘树">×</button></header>
+    <div id="detail-body"></div>
+  </dialog>
+  <dialog id="ancestors" aria-labelledby="ancestors-title">
+    <header class="panel-head"><h2 id="ancestors-title">前辈机缘</h2><button class="close" aria-label="关闭前辈机缘">×</button></header>
+    <div class="ancestor-body">
+      <div class="ancestor-import">
+        <label class="ancestor-file">选择录屏<input id="ancestor-video" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"></label>
+        <div class="ancestor-file-info">
+          <p id="ancestor-filename">也可以在此粘贴视频文件</p>
+          <progress id="ancestor-progress" aria-label="解析进度" max="1" hidden></progress>
+        </div>
+        <button class="ancestor-secondary" id="ancestor-cancel" type="button" hidden>取消解析</button>
+        <button class="ancestor-secondary" id="ancestor-clear-history" type="button">清除历史数据</button>
+      </div>
+      <p id="ancestor-status" class="ancestor-status" role="status"></p>
+      <div class="ancestor-results-head" id="ancestor-results-head" hidden>
+        <p id="ancestor-summary"></p>
+        <div class="ancestor-controls">
+          <div class="ancestor-filter-controls">
+            <div class="ancestor-filter badge-options" id="ancestor-element" role="group" aria-label="按前辈属性筛选"></div>
+            <button class="filter-tool ancestor-tool clear-terms-button" id="ancestor-clear-element" type="button" aria-label="清除属性筛选" aria-controls="ancestor-element ancestor-results" title="清除属性筛选" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4h17l-7 8v2m-3 6-2-1v-7L3 4Z"/>
+                <path d="m15 16 5 5m0-5-5 5"/>
+              </svg>
+            </button>
+          </div>
+          <div class="ancestor-sort">
+            <select id="ancestor-sort" aria-label="排序规则">
+              <option value="count">词条数量</option>
+              <option value="quality">词条质量</option>
+            </select>
+            <button class="filter-tool ancestor-tool" id="ancestor-reverse-sort" type="button" aria-label="反转排序" aria-pressed="false" title="当前从高到低，点击反转">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 5v14m-3-3 3 3 3-3M12 5h9m-9 7h7m-7 7h5"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="ancestor-results" class="ancestor-grid" aria-label="前辈清单"></div>
+    </div>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <header class="panel-head"><h2 id="settings-title">设置</h2><button class="close" aria-label="关闭设置">×</button></header>
+    <div class="settings-body">
+      <span>卡片排版</span>
+      <div class="layout-switch" id="layout-switch" role="group" aria-label="每行卡片数">
+        <button type="button" data-columns="3" aria-pressed="true">每行 3 张</button>
+        <button type="button" data-columns="4" aria-pressed="false">每行 4 张</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="help-dialog" id="filter-help" aria-labelledby="filter-help-title">
+    <header class="panel-head"><h2 id="filter-help-title">筛选说明</h2><button class="close" aria-label="关闭筛选说明">×</button></header>
+    <dl>
+      <dt>机缘树类别、属性和形态</dt>
+      <dd>点击「单属性」「单形态」或「双形态」查看对应类别。点击属性或形态图标，切换到按图标筛选。多个图标取并集，再点一次可取消。按住 <kbd>Ctrl</kbd> 点击图标，可把树筛选切换为该条件。</dd>
+      <dt>精确匹配双形态</dt>
+      <dd>按住 <kbd>Shift</kbd> 依次点击两个形态，只匹配由这两个形态组成的双形态树。可以继续添加其他条件。点击连接弧线可移除该组合。</dd>
+      <dt>机缘词条</dt>
+      <dd>可以同时选择多个词条，含任一所选词条的机缘节点会保留原色，其余节点会变淡。启用树形图标后，词条也会参与整树筛选，隐藏没有匹配节点的树。</dd>
+      <dt>前辈已有机缘</dt>
+      <dd>导入录屏后，可点击清单图标，高亮前辈已有的机缘。将鼠标移到高亮节点上可查看拥有它的前辈。与词条筛选同时使用时，满足两项条件的节点保留原色。整树的显示仍由类别、属性、形态和词条条件决定。</dd>
+      <dt>清除筛选</dt>
+      <dd>点击「全部」清除机缘树条件。点击树形图标下方的按钮清除词条条件。在总览按 <kbd>Esc</kbd> 可同时清除两类条件。</dd>
+    </dl>
+  </dialog>
+  <dialog class="help-dialog" id="rules" aria-labelledby="rules-title">
+    <header class="panel-head"><h2 id="rules-title">传功规则</h2><button class="close" aria-label="关闭规则">×</button></header>
+    <dl><dt>青出于蓝 · 升一档</dt><dd>凡品升为良品，良品升为优品。同一机缘有多个升档分支时，图谱列出所有可能去向。</dd>
+    <dt>画虎类犬 · 降一档</dt><dd>优品降为良品，良品降为凡品。每个机缘的降档去向唯一。</dd>
+    <dt>品级边界</dt><dd>优品继续升档对应「登峰造极」，凡品继续降档对应「原地踏步」。</dd></dl>
+  </dialog>
+</body>
+</html>

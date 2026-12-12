@@ -1,0 +1,12 @@
+Mediabunny 1.66.5 (MPL-2.0)
+https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.5.tgz
+https://github.com/Vanilagy/mediabunny
+
+@hevcjs/mediabunny-plugin 0.1.5 and @hevcjs/core 1.9.2 (MIT)
+https://registry.npmjs.org/@hevcjs/mediabunny-plugin/-/mediabunny-plugin-0.1.5.tgz
+https://registry.npmjs.org/@hevcjs/core/-/core-1.9.2.tgz
+https://github.com/lid-labs/hevc.js
+
+decoder.mjs bundles the input, demuxing and VideoSampleSink exports of Mediabunny
+and registerHevcDecoder from the plugin. The worker and HEVC modules come from
+the distributed plugin and core packages respectively.
