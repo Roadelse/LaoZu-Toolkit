@@ -14,7 +14,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from types import SimpleNamespace
+import asyncio
+import json
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -86,6 +89,82 @@ class Events(list):
 
 
 class QQJobsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_commands_survive_restart_and_are_scoped_to_sender(self):
+        def command(key, text, sender="user"):
+            event = message(key, group=True, count=0)
+            event["d"].update(content=text, author={"member_openid": sender})
+            return event
+
+        with TemporaryDirectory() as directory:
+            api = API()
+            with closing(Jobs(Path(directory), api, Processor())) as jobs:
+                jobs.enqueue(command("expand", " <@!123> /ae "))
+                jobs.enqueue(command("deep", "/br"))
+            with closing(Jobs(Path(directory), api, Processor())) as jobs:
+                jobs.enqueue(command("query", "/config"))
+                jobs.enqueue(command("other", "/config", "another"))
+                jobs.enqueue(message("image", group=True))
+                jobs.enqueue(command("disable", "/noae"))
+                jobs.enqueue(command("quick", "/nobr"))
+                self.assertEqual(jobs.enqueue(command("expand", "/ae")), 0)
+                jobs.enqueue(command("last", "/config"))
+                for row in jobs.db.execute("SELECT * FROM jobs WHERE sequence=0 ORDER BY rowid").fetchall():
+                    await jobs.process(row)
+                replies = {key: payload["text"] for _, _, key, payload in api.replies}
+                self.assertIn("允许扩格", replies["query"])
+                self.assertIn("最优共鸣", replies["query"])
+                self.assertIn("不允许扩格", replies["other"])
+                self.assertIn("快速模式", replies["other"])
+                self.assertEqual(replies["last"], replies["other"])
+                self.assertEqual(len(api.replies), 7)
+                row = jobs.db.execute("SELECT * FROM jobs WHERE msg_id='image'").fetchone()
+                self.assertEqual(json.loads(row["options"]), {"allow_expansion": True, "best_resonance": True})
+
+    async def test_command_reply_during_image_processing(self):
+        with TemporaryDirectory() as directory:
+            api = API()
+            downloading = asyncio.Event()
+
+            async def wait_for_download(url):
+                downloading.set()
+                await asyncio.Event().wait()
+
+            api.download = wait_for_download
+            with closing(Jobs(Path(directory), api, Processor())) as jobs:
+                jobs.enqueue(message("photo"))
+                runner = asyncio.create_task(jobs.run())
+                try:
+                    await asyncio.wait_for(downloading.wait(), 2)
+                    event = message("switch", count=0)
+                    event["d"]["content"] = "/ae"
+                    jobs.enqueue(event)
+                    async with asyncio.timeout(2):
+                        while not api.replies:
+                            await asyncio.sleep(.01)
+                    self.assertEqual(api.replies[0][:3], ("users", "user", "switch"))
+                    self.assertEqual(api.replies[0][3]["sequence"], 1)
+                finally:
+                    runner.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await runner
+
+    def test_solver_preferences(self):
+        from app.qqbot.processor import Processor as Solver
+        solver = Solver(None, {}, None)
+        analysis = SimpleNamespace(document={})
+        with patch("app.qqbot.processor.BoardPreview"), patch("app.qqbot.processor.optimize") as optimize, \
+                patch("app.qqbot.processor.board_cell_states") as states:
+            for locked, expand, best, expected in [
+                (2, True, True, "pack"), (2, False, False, "pack"),
+                (0, True, True, "deep"), (0, True, False, "quick"),
+            ]:
+                states.return_value = dict.fromkeys(range(locked), "unavailable")
+                solver.solve(b"", analysis, allow_expansion=expand, best_resonance=best)
+                call = optimize.call_args
+                self.assertEqual(call.args[2:5], (expected, "resonance", 60 if expected == "deep" else 10))
+                self.assertEqual(call.kwargs["expansion_budget"], locked if expand else 0)
+                self.assertEqual(call.kwargs["fill_first"], expected == "deep")
+
     async def test_private_and_group_reply_wraps_board_with_summary_and_omitted_art(self):
         with TemporaryDirectory() as directory:
             api, processor, events = API(), Processor(), Events()
@@ -96,7 +175,7 @@ class QQJobsTest(unittest.IsolatedAsyncioTestCase):
                 rows = jobs.db.execute("SELECT * FROM jobs ORDER BY rowid").fetchall()
                 for row in rows:
                     await jobs.process(row)
-                    self.assertIn(("begin", {"job_id": row["id"], "content": ORIGINAL, "mime": "image/png"}), events)
+                    self.assertIn(("begin", {"job_id": row["id"], "content": ORIGINAL, "mime": "image/png", "options": {}}), events)
                     self.assertEqual(events[-2][0], "layout")
                     self.assertEqual(events[-2][1]["png"], LAYOUT)
                     self.assertTrue(events[-2][1]["final"])

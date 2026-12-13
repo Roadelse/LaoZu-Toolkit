@@ -132,6 +132,8 @@ def run(args: argparse.Namespace, acoppo, acoppo_images) -> bool:
                     "equipment": equipment, "terms": glossary, "board": board, "excluded_rows": excluded}
     if acoppo is not None:
         document["acoppo"] = acoppo
+    if icon := output.launcher_icon(apk.index.resolve().parents[2]):
+        document["launcher_icon"] = icon
     output.catalog(document, prune=not incomplete)
     print(f"{len(equipment)} 件装备 / {len(records)} 条阶数记录，{len(glossary)} 个术语，新增 {output.written} 张图像")
     print(f"资源状态 {dict(statuses)}，清单 {args.output / 'catalog.json'}")

@@ -12,6 +12,7 @@ on:
       - "app/acoppo_assets.py"
       - "assets/catalog.json"
       - "assets/images.zip"
+      - "assets/icon-laozu-toolbox.png"
       - "component/**"
   workflow_dispatch:
 

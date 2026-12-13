@@ -2,6 +2,7 @@
 // < Last Update @ 2026-12-08 21:52:33 >
 //
 // CHANGELOG
+//   - 2026-12-13  按卡片和槽位选择清晰裁片，复核相邻分段的重复行。
 //   - 2026-12-08  将单帧匹配与跨帧追踪分开，预计算角标坐标。
 //   - 2026-12-07  在内存中传递原始视频帧的昵称像素。
 //   - 2026-12-07  从高分辨率帧保存昵称区域。
@@ -91,7 +92,7 @@ export async function prepareAncestorScan(nodes) {
     scratch.textBaseline = "middle";
     scratch.fillText(node.name, 4, 27);
     const glyph = normalize(pixels(scratch, 0, 0, 160, 54), 160, 54, 0, 1);
-    if (glyph) words[node.level].push({id: node.id, length: [...node.name].length, vector: glyph.vector});
+    if (glyph) words[node.level].push({id: node.id, name: node.name, length: [...node.name].length, vector: glyph.vector});
   }
   const badgeCanvas = canvas(29, 27).getContext("2d", {willReadFrequently: true});
   const badges = [];
@@ -251,10 +252,10 @@ export function createFrameRecognizer(templates, makeCanvas) {
     let badgeMs = 0, termMs = 0;
     const observations = subjects.map(subject => {
       let started = performance.now();
-      const element = readElement(subject.badge, tools);
+      const element = subject.badge && readElement(subject.badge, tools);
       badgeMs += performance.now() - started;
       started = performance.now();
-      const slots = subject.slots.map(rgba => readSlot(rgba, tools, scale, width, height));
+      const slots = subject.slots.map(rgba => rgba && readSlot(rgba, tools, scale, width, height));
       termMs += performance.now() - started;
       return {element, slots};
     });
@@ -342,11 +343,68 @@ function scrollShift(previous, current, rows, previousRows) {
   return best.error <= 19 && (!other || other.error - best.error >= 3) ? best.shift : null;
 }
 
-function recordObservation(votes, evidence) {
+// Compare local gradients inside the crop. Clipping large gradients limits
+// the contribution of borders and saturated highlights.
+function cropQuality({data, width, height}) {
+  const stride = width * 4;
+  let total = 0, count = 0;
+  for (let y = Math.round(height * .16); y < height * .84; y += 2) {
+    for (let x = Math.round(width * .08); x < width * .92; x += 2) {
+      const i = y * stride + x * 4 + 1;
+      const horizontal = Math.abs(data[i + 4] - data[i - 4]);
+      const vertical = Math.abs(data[i + stride] - data[i - stride]);
+      const edge = Math.max(horizontal, vertical);
+      total += Math.min(edge, 80) ** 2;
+      count++;
+    }
+  }
+  return Math.sqrt(total / count);
+}
+
+function cropSignature({data, width, height}) {
+  const values = [];
+  for (let y = 1; y < 8; y++) {
+    for (let x = 1; x < 24; x++) {
+      values.push(data[(Math.round(y * height / 8) * width + Math.round(x * width / 24)) * 4 + 1]);
+    }
+  }
+  return values;
+}
+
+function keepCrop(crops, crop, limit) {
+  const same = crops.findIndex(previous => distance(previous.signature, crop.signature) < 2);
+  if (same >= 0) {
+    if (crops[same].quality >= crop.quality) return;
+    crops.splice(same, 1);
+  }
+  crops.push(crop);
+  crops.sort((a, b) => b.quality - a.quality);
+  crops.length = Math.min(crops.length, limit);
+}
+
+function recordObservation(votes, evidence, crop) {
   if (!evidence) return;
-  const current = votes.get(evidence.value) ?? {sum: 0, best: 0};
-  current.sum += evidence.confidence;
-  current.best = Math.max(current.best, evidence.confidence);
+  const current = votes.get(evidence.value) ?? {sum: 0, best: 0, signatures: []};
+  const confidence = evidence.confidence * (crop && evidence.value !== "empty" ?
+    .8 + .2 * Math.min(crop.quality / 45, 1) : 1);
+  const similar = crop && current.signatures.find(entry => distance(entry.signature, crop.signature) < 3);
+  if (similar) {
+    current.sum += Math.max(0, confidence - similar.confidence);
+    similar.confidence = Math.max(similar.confidence, confidence);
+  } else if (!crop) {
+    current.sum += confidence;
+  } else if (current.signatures.length < 12) {
+    current.signatures.push({signature: crop.signature, confidence});
+    current.sum += confidence;
+  } else {
+    const weakest = current.signatures.reduce((a, b) => a.confidence < b.confidence ? a : b);
+    if (confidence > weakest.confidence) {
+      current.sum += confidence - weakest.confidence;
+      weakest.signature = crop.signature;
+      weakest.confidence = confidence;
+    }
+  }
+  current.best = Math.max(current.best, confidence);
   votes.set(evidence.value, current);
 }
 
@@ -354,11 +412,14 @@ function votedValue(votes) {
   const ranking = [...votes].sort((a, b) => b[1].sum - a[1].sum);
   const [leader, runnerUp] = ranking;
   if (!leader) return null;
-  if (!runnerUp || leader[1].sum >= 1.16 * runnerUp[1].sum) return leader[0];
-  // 多帧票数接近时，用区分度更高的一帧复核，避免重复模糊帧淹没清晰笔画。
+  if (!runnerUp) return leader[0];
   ranking.sort((a, b) => b[1].best - a[1].best);
-  return ranking[0][1].best >= .48 && ranking[0][1].best >= 1.15 * ranking[1][1].best ?
-    ranking[0][0] : null;
+  const [strongest, next] = ranking;
+  // 单帧区分度足够、其余候选均较弱时，优先采用这次匹配。
+  if (strongest[1].signatures.length && next[1].best < .48 && strongest[1].best >= .48 &&
+      strongest[1].best - next[1].best >= .035) return strongest[0];
+  if (leader[1].sum >= 1.16 * runnerUp[1].sum) return leader[0];
+  return strongest[1].best >= .48 && strongest[1].best >= 1.15 * next[1].best ? strongest[0] : null;
 }
 
 export class AncestorScan {
@@ -366,8 +427,9 @@ export class AncestorScan {
     this.segments = [];
     this.previous = [];
     this.previousFrame = null;
+    this.window = new Map();
     this.offset = 0;
-    this.gaps = 0;
+    this.moving = false;
     this.thumbnail = canvas(70, 68).getContext("2d", {willReadFrequently: true});
     this.nicknameContext = canvas(136, 38).getContext("2d", {willReadFrequently: true});
     this.profile = {alignMs: 0, cropMs: 0, mergeMs: 0};
@@ -386,14 +448,13 @@ export class AncestorScan {
     const rows = findRows(frame).map(row => ({...row, signature: rowSignature(frame, row.top)}));
     const shift = rows.length ? scrollShift(this.previousFrame, frame, rows, this.previous) ??
       alignment(rows, this.previous) : null;
-    const repeated = shift === 0 && this.previous.length === rows.length &&
-      rows.every((row, index) => distance(row.signature, this.previous[index].signature) < 1.9);
     this.profile.alignMs += performance.now() - started;
-    if (!rows.length) return null;
+    if (!rows.length) return this.previous.length > 0;
+    const stopped = this.moving && shift !== null && Math.abs(shift) <= 1;
+    const checkAgain = stopped || (shift === null && this.previous.length > 0);
+    this.moving = shift !== null && Math.abs(shift) > 1;
     this.previousFrame = frame;
-    if (repeated) return null;
     if (shift === null) {
-      if (this.previous.length) this.gaps++;
       this.segments.push([]);
       this.offset = 0;
     } else {
@@ -403,59 +464,190 @@ export class AncestorScan {
     const cropStart = performance.now();
     const scale = wordContext.canvas.width / FRAME_WIDTH;
     const width = Math.round(72 * scale), height = Math.round(18 * scale);
-    const subjects = [];
-    const records = [];
     const segment = this.segments.at(-1);
     for (const row of rows) {
       const position = row.top + this.offset;
       let stored = segment.find(candidate => Math.abs(candidate.position - position) <= 18);
       if (!stored) {
         stored = {position, cards: [0, 1].map(() => ({elementVotes: new Map(),
-          slotVotes: [0, 1, 2, 3].map(() => new Map()), portrait: null, time}))};
+          slotVotes: [0, 1, 2, 3].map(() => new Map()), reserve: [[], [], [], []],
+          slotSamples: [[], [], [], []], portrait: null, portraitQuality: 0, nicknames: [], time}))};
         segment.push(stored);
       }
       for (const [column, card] of stored.cards.entries()) {
         const x = portraitX[column];
-        const badge = pixels(context, x + 14 - BADGE_RADIUS, row.top - 12 - BADGE_RADIUS, BADGE_SIDE, BADGE_SIDE);
-        const slots = [row.top, row.bottom].flatMap(y => slotX[column].map(center =>
-          pixels(wordContext, Math.round((center - 36) * scale), Math.round((y - 9) * scale), width, height)));
-        subjects.push({badge, slots});
-        const record = {card};
-        if (!card.portrait && row.top - 25 >= frame.height * .47 &&
-            row.top + 60 <= frame.height * .853) {
-          record.portrait = context.getImageData(x, row.top - 25, 70, 68);
+        const badge = context.getImageData(x + 14 - BADGE_RADIUS, row.top - 12 - BADGE_RADIUS,
+          BADGE_SIDE, BADGE_SIDE);
+        const sample = this.window.get(card) ??
+          {card, badge: null, slots: [[], [], [], []], portrait: null, nicknames: []};
+        this.window.set(card, sample);
+        const badgeQuality = cropQuality(badge);
+        if (!sample.badge || badgeQuality > sample.badge.quality) {
+          sample.badge = {pixels: badge, quality: badgeQuality};
+        }
+
+        let slot = 0;
+        for (const y of [row.top, row.bottom]) {
+          for (const center of slotX[column]) {
+            const image = wordContext.getImageData(Math.round((center - 36) * scale),
+              Math.round((y - 9) * scale), width, height);
+            keepCrop(sample.slots[slot++], {pixels: image, quality: cropQuality(image),
+              signature: cropSignature(image), scale}, 2);
+          }
+        }
+        if (row.top - 25 >= frame.height * .47 && row.top + 60 <= frame.height * .853) {
+          const portrait = context.getImageData(x, row.top - 25, 70, 68);
+          const quality = cropQuality(portrait);
+          if (quality > card.portraitQuality && (!sample.portrait || quality > sample.portrait.quality)) {
+            sample.portrait = {pixels: portrait, quality, time};
+          }
           this.nicknameContext.drawImage(wordContext.canvas,
             (x + 1) * scale, (row.top + 41) * scale, 68 * scale, 19 * scale, 0, 0, 136, 38);
-          record.nicknamePixels = this.nicknameContext.getImageData(0, 0, 136, 38);
+          const nickname = this.nicknameContext.getImageData(0, 0, 136, 38);
+          keepCrop(sample.nicknames, {pixels: nickname, quality: cropQuality(nickname),
+            signature: cropSignature(nickname)}, 2);
         }
-        records.push(record);
       }
     }
     this.profile.cropMs += performance.now() - cropStart;
-    return {time, records, input: {subjects, scale, width, height}};
+    return checkAgain;
+  }
+
+  flush() {
+    if (!this.window.size) return null;
+    const records = [...this.window.values()];
+    this.window.clear();
+    const {pixels, scale} = records[0].slots[0][0];
+    return {records, input: {scale, width: pixels.width, height: pixels.height,
+      subjects: records.map(({badge, slots}) => ({badge: badge.pixels.data,
+        slots: slots.map(([crop]) => crop.pixels.data)}))}};
+  }
+
+  *retries() {
+    const records = this.segments.flat().flatMap(row => row.cards).flatMap(card => {
+      const slots = card.reserve.map((crops, index) =>
+        votedValue(card.slotVotes[index]) === null ? crops.shift() : null);
+      return slots.some(Boolean) ? [{card, slots}] : [];
+    });
+    for (let start = 0; start < records.length; start += 8) {
+      const batch = records.slice(start, start + 8);
+      const {pixels, scale} = batch.flatMap(({slots}) => slots).find(Boolean);
+      yield {records: batch, retry: true, input: {scale, width: pixels.width, height: pixels.height,
+        subjects: batch.map(({slots}) => ({badge: null, slots: slots.map(crop => crop?.pixels.data)}))}};
+    }
   }
 
   merge(frame, observations) {
     const started = performance.now();
     for (const [index, {element, slots}] of observations.entries()) {
-      const {card, portrait, nicknamePixels} = frame.records[index];
+      const record = frame.records[index];
+      const {card, portrait, nicknames} = record;
       recordObservation(card.elementVotes, element);
-      slots.forEach((slot, i) => recordObservation(card.slotVotes[i], slot));
-      if (!card.portrait && element && portrait) {
-        this.thumbnail.putImageData(portrait, 0, 0);
+      slots.forEach((slot, i) => {
+        if (frame.retry) {
+          recordObservation(card.slotVotes[i], slot, record.slots[i]);
+          return;
+        }
+        const [crop, alternative] = record.slots[i];
+        recordObservation(card.slotVotes[i], slot, crop);
+        keepCrop(card.slotSamples[i], crop, 2);
+        // Keep distinct candidates for fields that still need evidence after the first pass.
+        if (alternative) keepCrop(card.reserve[i], alternative, 2);
+      });
+      if (element && portrait && portrait.quality > card.portraitQuality) {
+        this.thumbnail.putImageData(portrait.pixels, 0, 0);
         card.portrait = this.thumbnail.canvas.toDataURL("image/webp", .65);
-        card.nicknamePixels = nicknamePixels;
-        card.time = frame.time;
+        card.portraitQuality = portrait.quality;
+        card.portraitSignature = cropSignature(portrait.pixels);
+        card.time = portrait.time;
+      }
+      if (nicknames && (element || card.portrait)) {
+        for (const crop of nicknames) keepCrop(card.nicknames, crop, 2);
       }
     }
     this.profile.mergeMs += performance.now() - started;
   }
 
+  // 两段重叠处须有至少两行词条一致，并用多张头像确认卡片身份。
+  joinSegments() {
+    const joined = [];
+    let gaps = 0;
+    const portraitMatches = (left, right) => {
+      let matchingPortraits = 0;
+      for (const [column, card] of left.cards.entries()) {
+        const other = right.cards[column];
+        const element = votedValue(card.elementVotes);
+        const slots = card.slotVotes.map(votedValue);
+        if (!element || element !== votedValue(other.elementVotes) || !slots.some(Number.isInteger) ||
+            !slots.every((value, slot) => value !== null && value === votedValue(other.slotVotes[slot]))) return 0;
+        if (card.portraitSignature && other.portraitSignature &&
+            distance(card.portraitSignature, other.portraitSignature) < 18) matchingPortraits++;
+      }
+      return matchingPortraits;
+    };
+    for (const segment of this.segments) {
+      const rows = [...segment].sort((a, b) => a.position - b.position);
+      const previous = joined.at(-1);
+      if (!previous) {
+        joined.push(rows);
+        continue;
+      }
+      const offsets = [];
+      for (let offset = 2 - rows.length; offset <= previous.length - 2; offset++) {
+        const start = Math.max(0, -offset);
+        const end = Math.min(rows.length, previous.length - offset);
+        if (end - start < 2) continue;
+        const matches = rows.slice(start, end).map((row, index) =>
+          portraitMatches(previous[start + index + offset], row));
+        if (matches.every(Boolean) && matches.reduce((sum, count) => sum + count, 0) >= 3) offsets.push(offset);
+      }
+      if (offsets.length !== 1) {
+        gaps++;
+        joined.push(rows);
+        continue;
+      }
+      const [offset] = offsets;
+      for (let index = 0; index < rows.length; index++) {
+        const overlap = previous[index + offset];
+        if (!overlap) continue;
+        rows[index].cards.forEach((other, column) => {
+          const card = overlap.cards[column];
+          if (other.portraitQuality > card.portraitQuality) {
+            card.portrait = other.portrait;
+            card.portraitQuality = other.portraitQuality;
+            card.portraitSignature = other.portraitSignature;
+            card.time = other.time;
+          }
+          for (const crop of other.nicknames) keepCrop(card.nicknames, crop, 2);
+        });
+      }
+      joined[joined.length - 1] = [
+        ...rows.slice(0, Math.max(0, -offset)), ...previous,
+        ...rows.slice(previous.length - offset),
+      ];
+    }
+    return {joined, gaps};
+  }
+
   result() {
-    const ancestors = this.segments.flatMap(segment => segment.sort((a, b) => a.position - b.position)
-      .flatMap(row => row.cards.map(card => ({element: votedValue(card.elementVotes),
-        slots: card.slotVotes.map(votedValue), portrait: card.portrait,
-        nicknamePixels: card.nicknamePixels, time: card.time}))));
-    return {ancestors, gaps: this.gaps};
+    const {joined, gaps} = this.joinSegments();
+    const cards = joined.flat().flatMap(row => row.cards);
+    const reviews = [];
+    const ancestors = cards.map((card, index) => ({
+      element: votedValue(card.elementVotes), slots: card.slotVotes.map((votes, slot) => {
+        const competing = [...votes].filter(([value]) => Number.isInteger(value))
+          .sort((a, b) => b[1].best - a[1].best);
+        const [best, other] = competing;
+        const [primary, alternate] = card.slotSamples[slot];
+        if (primary && other && best[1].best - other[1].best < .13 && other[1].best < .55) {
+          reviews.push({index, slot, values: competing.map(([value]) => value),
+            pixels: primary.pixels, alternate: alternate?.pixels});
+        }
+        return votedValue(votes);
+      }),
+      portrait: card.portrait, nicknamePixels: card.nicknames[0]?.pixels,
+      alternateNickname: card.nicknames[1]?.pixels, time: card.time,
+    }));
+    return {ancestors, gaps, reviews};
   }
 }

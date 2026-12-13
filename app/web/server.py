@@ -97,7 +97,7 @@ class Handler(BackpackHandler):
                 or (len(parts) == 1 and Path(parts[0]).suffix not in {".js", ".css"})):
             raise ApiError(404, "找不到该地址。")
         relative = "/".join(parts)
-        if ACOPPO_IMAGE.fullmatch(relative):
+        if relative == "img/icon-laozu-toolbox.png" or ACOPPO_IMAGE.fullmatch(relative):
             asset = acoppo_images().get(relative)
         else:
             asset = ACOPPO.joinpath(*parts).resolve()

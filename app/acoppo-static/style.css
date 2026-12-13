@@ -428,9 +428,17 @@ dialog[open]{animation:appear .18s ease-out}
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 9px 12px 3px;
+  font-weight: 600;
 }
+#fate-effect {
+  padding: 0 12px 10px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow: auto;
+}
+#fate-owners-list:not([hidden]) { border-top: 1px solid var(--line); }
 #fate-owners-count { flex-shrink: 0; color: var(--muted); font-size: 12px; }
 #fate-owners-list {
   margin: 0;
@@ -503,7 +511,7 @@ dialog[open]{animation:appear .18s ease-out}
 .ancestor-results-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 0 10px; }
 .ancestor-controls, .ancestor-filter-controls, .ancestor-sort { display: flex; align-items: center; gap: 8px; }
 .ancestor-controls { flex-wrap: wrap; gap: 8px 18px; }
-.ancestor-sort select {
+.ancestor-threads select, .ancestor-sort select {
   height: 34px;
   padding: 0 8px;
   border: 1px solid #bbcabc;
@@ -572,6 +580,26 @@ dialog[open]{animation:appear .18s ease-out}
   .ancestor-import { flex-wrap: wrap; }
 }
 @media (max-height: 540px) {
+  .ancestor-body { display: block; overflow-y: auto; }
+  .ancestor-grid { overflow: visible; }
+}
+
+.ancestor-threads { display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
+#ancestor-timing { margin-bottom: 8px; font-size: 14px; color: var(--pine); }
+#ancestor-timing summary { cursor: pointer; }
+#ancestor-timing strong { margin-left: 8px; font-variant-numeric: tabular-nums; }
+#ancestor-timing dl {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px;
+  margin: 8px 0 0; padding: 12px; border-radius: 8px; background: #eff3ea;
+  max-height: 26vh; overflow-y: auto;
+}
+#ancestor-timing dl div { display: flex; justify-content: space-between; gap: 8px; }
+#ancestor-timing .timing-section { grid-column: 1 / -1; margin-top: 6px; font-weight: 600; }
+#ancestor-timing dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .ancestor-import { flex-wrap: wrap; gap: 10px; }
+  .ancestor-file-info { flex-basis: 55%; }
+  #ancestor-timing dl { grid-template-columns: 1fr; }
   .ancestor-body { display: block; overflow-y: auto; }
   .ancestor-grid { overflow: visible; }
 }

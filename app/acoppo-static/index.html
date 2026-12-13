@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#193e34">
+  <link rel="icon" type="image/png" href="./img/icon-laozu-toolbox.png">
   <title>前辈机缘 · 老祖工具箱</title>
-  <link rel="stylesheet" href="./style.css?v=20261212-standalone">
+  <link rel="stylesheet" href="./style.css?v=20261213-hover">
   <link rel="stylesheet" href="./tool-shell.css">
   <script defer src="./fates.js"></script>
-  <script defer src="./app.js?v=20261208-sequential-decode"></script>
+  <script defer src="./app.js?v=20261213-hover"></script>
 </head>
 <body>
   <header class="tool-header">
     <div class="tool-header-inner">
-      <a class="tool-brand" href="./" aria-label="前辈机缘首页"><span class="tool-seal" aria-hidden="true">祖</span>老祖工具箱</a>
+      <a class="tool-brand" href="./" aria-label="前辈机缘首页"><img class="tool-seal" src="./img/icon-laozu-toolbox.png" alt="" width="42" height="42">老祖工具箱</a>
       <!-- site-navigation -->
       <div class="tool-actions">
         <button class="ancestor-primary" id="ancestors-open" type="button" aria-haspopup="dialog" aria-controls="ancestors">前辈清单</button>
@@ -98,6 +99,7 @@
   </main>
   <div id="fate-owners" class="fate-owners" role="tooltip" hidden>
     <header class="fate-owners-heading"><span id="fate-owners-name"></span><span id="fate-owners-count"></span></header>
+    <p id="fate-effect"></p>
     <ul id="fate-owners-list"></ul>
   </div>
   <dialog id="detail" aria-labelledby="detail-title">
@@ -113,10 +115,20 @@
           <p id="ancestor-filename">也可以在此粘贴视频文件</p>
           <progress id="ancestor-progress" aria-label="解析进度" max="1" hidden></progress>
         </div>
+        <label class="ancestor-threads">解析线程数
+          <select id="ancestor-threads">
+            <option>1</option><option>2</option><option>3</option><option selected>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select>
+        </label>
         <button class="ancestor-secondary" id="ancestor-cancel" type="button" hidden>取消解析</button>
         <button class="ancestor-secondary" id="ancestor-clear-history" type="button">清除历史数据</button>
       </div>
       <p id="ancestor-status" class="ancestor-status" role="status"></p>
+      <details id="ancestor-timing" hidden>
+        <summary>解析总耗时 <strong></strong></summary>
+        <dl></dl>
+      </details>
       <div class="ancestor-results-head" id="ancestor-results-head" hidden>
         <p id="ancestor-summary"></p>
         <div class="ancestor-controls">

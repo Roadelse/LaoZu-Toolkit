@@ -38,6 +38,19 @@ class Output:
         (root / "images").mkdir(parents=True, exist_ok=True)
         self.written = 0
 
+    def launcher_icon(self, apk_dir: Path) -> str | None:
+        """原样保留 APK 中最高密度的启动图标。"""
+        source = apk_dir / "res/drawable-xxxhdpi/u8_app_icon.png"
+        if not source.is_file():
+            return None
+        content = source.read_bytes()
+        relative = f"images/{sha256(content).hexdigest()}.png"
+        target = self.root / relative
+        if not target.exists():
+            target.write_bytes(content)
+            self.written += 1
+        return relative
+
     def image(self, image: Image.Image, *, display_role=None) -> str:
         """展示图使用透明 WebP，识别素材使用原像素 PNG。"""
         encoding = "PNG"

@@ -22,7 +22,10 @@ const {readFile} = require("node:fs/promises");
 const {basename, resolve} = require("node:path");
 
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || "playwright");
-const input = resolve(process.argv[2] || ".local/后天机缘继承列表.mp4");
+const scrolling = process.argv[2] === "--1213";
+const input = resolve(scrolling ? process.argv[3] || ".local/后天机缘继承列表-1213.mp4" :
+  process.argv[2] || ".local/后天机缘继承列表.mp4");
+const expectedCount = scrolling ? 80 : 66;
 const repo = resolve(__dirname, "../../..");
 execFileSync("bash", [resolve(__dirname, "../prepare-assets.sh")], {stdio: "inherit"});
 const server = spawn(process.env.PYTHON || "python3", ["-u", "-c", `
@@ -60,6 +63,7 @@ async function run() {
     assert.equal(await page.locator("#ancestor-filename").textContent(), basename(input));
     await cancelScan.waitFor();
     assert(await clearHistory.isDisabled());
+    assert(await page.locator("#ancestor-threads").isDisabled());
     await page.waitForFunction(() => document.getElementById("ancestor-progress").value > .05);
     await cancelScan.click();
     await cancelScan.waitFor({state: "hidden"});
@@ -82,9 +86,19 @@ async function run() {
     assert(profile?.frames > 0 && profile.matchedFrames > 0);
     assert(["webcodecs", "wasm"].includes(profile.decodePath));
     const workerCount = await page.evaluate(() => typeof OffscreenCanvas === "function" ? 4 : 0);
+    if (scrolling && profile.decodePath === "webcodecs") {
+      assert(profile.copiedFrames > 0 && profile.skippedFrames > 0, JSON.stringify(profile));
+      assert.equal(profile.copiedFrames + profile.skippedFrames, profile.frames);
+    }
     assert.equal(profile.workers, workerCount);
     assert.equal(profile.workerFrames, profile.workers ? profile.matchedFrames : 0);
     assert(profile.badgeMs > 0 && profile.termMs > 0 && profile.ocrMs > 0);
+    const timing = page.locator("#ancestor-timing");
+    assert(await timing.isVisible() && !await timing.evaluate(node => node.open));
+    assert(await page.locator("#ancestor-threads").isEnabled());
+    await timing.locator("summary").click();
+    assert.match(await timing.innerText(), /解码等待/);
+    await timing.locator("summary").click();
     const report = await page.evaluate(() => {
       const data = JSON.parse(localStorage.getItem("acoppo:ancestor-list:v1"));
       if (!data) throw new Error(document.getElementById("ancestor-status").textContent);
@@ -95,23 +109,32 @@ async function run() {
     });
     const {cards} = report;
     assert.equal(report.gaps, 0);
-    assert.equal(cards.length, 66);
+    assert.equal(cards.length, expectedCount);
     assert(cards.every(card => card.element && card.portrait && card.slots.every(value => value !== null)));
     assert(cards.every(card => !("nicknamePixels" in card) &&
       (card.nickname ? !card.nicknameImage : card.nicknameImage?.startsWith("data:image/"))));
     const recognized = cards.filter(card => card.nickname).length;
-    assert(recognized >= 60, await page.locator("#ancestor-status").textContent());
-    assert.deepEqual(cards.slice(0, 5).map(card => card.nickname),
+    assert(recognized >= (scrolling ? expectedCount : 60), await page.locator("#ancestor-status").textContent());
+    assert.deepEqual(cards.slice(0, 5).map(card => card.nickname), scrolling ?
+      ["火胚限4", "后胚趁虚刀", "后胚御锤体", "后胚趁虚刀", "后胚趁虚刀"] :
       ["火胚限4", "3回雷神枪", "哪吒火", "后胚", "临时"]);
     assert.equal(await page.getByRole("button", {name: "识别昵称", exact: true}).count(), 0);
-    assert.equal(cards.flatMap(card => card.slots).filter(value => value === "empty").length, 51);
+    assert.equal(cards.flatMap(card => card.slots).filter(value => value === "empty").length, scrolling ? 64 : 51);
     assert.deepEqual(cards[0].names, ["剑乐小成", "枪乐通神", "异窍", "刀异双绝"]);
-    assert.deepEqual(cards[34].names, ["御道灵种", "御窍", "基建狂魔", "锤道果"]);
-    assert.deepEqual(cards[65].names, ["锤魂撼岳", "empty", "empty", "empty"]);
-    // 两位同名金系前辈的头像和词条不同，连续滚动也应各保存一条。
-    assert.equal(cards[6].element, "金");
-    assert.equal(cards[7].element, "金");
-    assert.notDeepEqual(cards[6].names, cards[7].names);
+    if (scrolling) {
+      assert.deepEqual(cards[26].names, ["御道灵种", "逆鳞御胎", "御锤小成", "体育委员"]);
+      assert.deepEqual(cards[29].names, ["基建狂魔", "御窍", "不动如山", "泥地打滚"]);
+      assert.deepEqual(cards.at(-1).names, ["锤幡小成", "empty", "empty", "empty"]);
+      assert.equal(cards[3].nickname, cards[4].nickname);
+      assert.notDeepEqual(cards[3].names, cards[4].names);
+    } else {
+      assert.deepEqual(cards[34].names, ["御道灵种", "御窍", "基建狂魔", "锤道果"]);
+      assert.deepEqual(cards[65].names, ["锤魂撼岳", "empty", "empty", "empty"]);
+      // 两位同名金系前辈的头像和词条不同，连续滚动也应各保存一条。
+      assert.equal(cards[6].element, "金");
+      assert.equal(cards[7].element, "金");
+      assert.notDeepEqual(cards[6].names, cards[7].names);
+    }
 
     await page.reload();
     assert(await ownedToggle.isEnabled());
@@ -146,6 +169,12 @@ async function run() {
     assert(sharedId);
     await tag(sharedId).hover();
     await ownerPanel.waitFor();
+    const checkEffect = async id => {
+      assert(await ownerPanel.isVisible());
+      assert.equal(await ownerPanel.locator("#fate-effect").innerText(),
+        await page.evaluate(value => byId.get(Number(value)).effect, id));
+    };
+    await checkEffect(sharedId);
     const visibleOwners = () => ownerPanel.locator(".fate-owner").evaluateAll(rows => rows.map(row => ({
       portrait: row.querySelector(".ancestor-portrait").getAttribute("src"),
       nickname: row.querySelector(".ancestor-nickname")?.textContent ?? null,
@@ -176,7 +205,8 @@ async function run() {
         ids.includes(Number(item.dataset.node)))?.dataset.node, owned);
     assert(dimmedOwned);
     await tag(dimmedOwned).hover();
-    assert(await ownerPanel.isHidden());
+    await checkEffect(dimmedOwned);
+    assert((await visibleOwners()).length > 0);
     const hideTrees = page.getByRole("checkbox", {name: "隐藏无匹配词条的树"});
     await hideTrees.check();
     const termTreeCount = await treeCards.count();
@@ -186,13 +216,14 @@ async function run() {
     await hideTrees.uncheck();
     await page.getByRole("button", {name: "清除词条筛选", exact: true}).click();
     await tag(sharedId).hover();
-    assert(await ownerPanel.isHidden());
+    await checkEffect(sharedId);
+    assert.deepEqual(await visibleOwners(), []);
     await ownedToggle.check();
 
     await open();
-    await page.waitForFunction(() => document.querySelectorAll(".ancestor-card").length === 66);
+    await page.waitForFunction(count => document.querySelectorAll(".ancestor-card").length === count, expectedCount);
     assert.equal(await page.locator(".ancestor-card-title .ancestor-nickname").count(), recognized);
-    assert.equal(await page.locator(".ancestor-card-title .ancestor-name").count(), 66 - recognized);
+    assert.equal(await page.locator(".ancestor-card-title .ancestor-name").count(), expectedCount - recognized);
     assert.equal(await page.locator(".ancestor-card-title .equipment-badge").count(), 0);
     const displayedNames = await page.locator(".ancestor-name").evaluateAll(images =>
       Promise.all(images.map(async image => {
@@ -254,11 +285,11 @@ async function run() {
     assert.equal(await visibleCards(), matchingCards("木"));
     assert.equal(await dialog.evaluate(node => node.offsetHeight), height);
     await clearElement.click();
-    assert.equal(await visibleCards(), 66);
+    assert.equal(await visibleCards(), expectedCount);
     assert(await clearElement.isDisabled());
     await element("木").click();
     await page.keyboard.press("Escape");
-    assert.equal(await visibleCards(), 66);
+    assert.equal(await visibleCards(), expectedCount);
     assert(await dialog.isVisible());
 
     const sortRule = page.getByRole("combobox", {name: "排序规则"});
@@ -286,7 +317,7 @@ async function run() {
       await confirm.dismiss();
     });
     await clearHistory.click();
-    assert.equal(await visibleCards(), 66);
+    assert.equal(await visibleCards(), expectedCount);
     page.once("dialog", confirm => confirm.accept());
     await clearHistory.click();
     assert.equal(await visibleCards(), 0);
@@ -304,7 +335,7 @@ async function run() {
     assert.equal(await visibleCards(), 0);
     assert.deepEqual(outside.filter(url => !url.startsWith("blob:" + origin + "/") && !url.startsWith("data:")), []);
     assert.deepEqual(pageErrors, []);
-    console.log("前辈录屏验证通过，66 位前辈，264 个槽位，刷新恢复及属性筛选正常。");
+    console.log(`前辈录屏验证通过，${cards.length} 位前辈，${cards.length * 4} 个槽位，刷新恢复及属性筛选正常。`);
     console.log("录屏自动解析输出", recognized, "条昵称文字，已有机缘高亮和清除历史确认正常。");
   } finally {
     await browser?.close();

@@ -3,7 +3,8 @@
 set -euo pipefail
 
 app_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-if [[ "${1:-}" == "--build" ]]; then
+mode="${1:-}"
+if [[ "$mode" == "--build" || "$mode" == "--build-only" ]]; then
     shift
     if [[ -z "${EMCC:-}" ]] && ! command -v em++ >/dev/null 2>&1; then
         sdk_dir="$app_dir/.local/emsdk-4.0.15"
@@ -24,6 +25,7 @@ if [[ "${1:-}" == "--build" ]]; then
         exit 1
     fi
 fi
+if [[ "$mode" == "--build-only" ]]; then exit 0; fi
 if [[ ! -f "$app_dir/dist/index.html" ]]; then
     printf '%s\n' '请先运行 bash app/backpack-static/start.sh --build。' >&2
     exit 1

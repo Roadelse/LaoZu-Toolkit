@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="description" content="从游戏截图识别装备并优化背包摆放。">
+  <link rel="icon" type="image/png" href="/img/icon-laozu-toolbox.png">
   <title>老祖背包 · 摆放工作台</title>
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/tool-shell.css">
@@ -13,7 +14,7 @@
 <body>
   <header class="tool-header">
     <div class="tool-header-inner">
-      <a class="tool-brand" href="/" aria-label="老祖工具箱首页"><span class="tool-seal" aria-hidden="true">祖</span>老祖工具箱</a>
+      <a class="tool-brand" href="/" aria-label="老祖工具箱首页"><img class="tool-seal" src="/img/icon-laozu-toolbox.png" alt="" width="42" height="42">老祖工具箱</a>
       <!-- site-navigation -->
       <div class="tool-actions">
         <span id="engine-status" class="engine-status" role="status">连接引擎</span>
@@ -100,11 +101,10 @@
           <ul id="added-items" class="item-list" aria-labelledby="added-items-title" hidden></ul>
         </section>
         <div id="item-detail" class="item-detail" hidden></div>
-        <details id="recognition-profile" class="recognition-profile" open hidden>
+        <details id="recognition-profile" class="recognition-profile" hidden>
           <summary><span>识别耗时</span><strong id="profile-total"></strong></summary>
           <dl id="profile-stages"></dl>
-          <dl id="profile-confirmations" aria-label="装备确认方式"></dl>
-          <p id="profile-confirmation-note" class="profile-note" hidden></p>
+          <dl id="profile-confirmations" aria-label="装备统计"></dl>
         </details>
       </section>
 
@@ -176,7 +176,7 @@
               <label><input type="radio" name="objective" value="defense"><span>防御</span></label>
             </div>
             <label class="expansion-control">
-              <input id="fill-first" type="checkbox" disabled>
+              <input id="fill-first" type="checkbox" checked disabled>
               优先满格
             </label>
           </fieldset>

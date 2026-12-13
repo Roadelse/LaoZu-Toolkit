@@ -219,7 +219,6 @@ h1, h2, p, legend, fieldset { margin: 0; }
 .recognition-profile .profile-substage {
   border-top: 0; color: var(--muted); padding: 3px 0 4px 13px; font-size: .9rem;
 }
-.profile-note { color: var(--muted); font-size: .86rem; margin-top: 6px; }
 .added-section { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
 .added-section h3 { margin: 0 0 7px; font-size: 1rem; font-weight: 600; }
 .inventory-additions-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

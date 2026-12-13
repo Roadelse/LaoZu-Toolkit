@@ -479,7 +479,9 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def get_route(self, path):
-        if path == "/tool-shell.css":
+        if path == "/img/icon-laozu-toolbox.png":
+            self.send_bytes((STATIC.parents[2] / "assets/icon-laozu-toolbox.png").read_bytes(), "image/png")
+        elif path == "/tool-shell.css":
             stylesheet = STATIC.parents[1] / "acoppo-static" / "tool-shell.css"
             self.send_bytes(stylesheet.read_bytes(), "text/css; charset=utf-8")
         elif path in STATIC_ROUTES:

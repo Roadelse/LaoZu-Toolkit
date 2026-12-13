@@ -10,7 +10,7 @@
 bash app/web-static/start.sh
 ```
 
-此命令使用 Node.js。首次启动、组装输入变更或发布文件缺失时会重新组装，其余情况直接复用 `dist/`。改动机缘页后，重启预览并刷新浏览器。改动背包源码后，先在 `app/backpack-static/` 重新构建背包产物。
+此命令使用 Node.js。首次启动、组装输入变更或发布文件缺失时会重新组装，其余情况直接复用 `dist/`。启动时检查背包素材、编译输入和产物，必要时调用背包构建脚本。两页的 HTML、CSS 和 JS 在组装时从源码复制。修改后重启预览并刷新浏览器。
 
 ## 发布到 GitHub Pages
 
@@ -25,7 +25,7 @@ bash app/web-static/start.sh
 - `app/acoppo-static/` 的 HTML、CSS、JS、`img/` 中的字体，以及录屏依赖准备脚本和锁文件所在的 `vendor-build/`
 - `app/web-static/scripts/assemble.mjs` 和 `app/acoppo_assets.py`
 - `component/__init__.py`、`component/common/` 下的 `__init__.py`、`catalog.py`、`asset_images.py`、`screenshot_archive.py`、`equipment_groups.py` 和 `evidence.py`，以及 `component/board_recognition/awakening_notice_glyphs.json` 和 `component/optimizer/bitboard.cpp`
-- `assets/catalog.json` 和 `assets/images.zip`，构建时自动解包并复制机缘底图与角标
+- `assets/icon-laozu-toolbox.png`、`assets/catalog.json` 和 `assets/images.zip`，构建时自动解包并复制机缘底图与角标
 
 服务版、QQ Bot、用户截图、APK 解包目录及本地缓存均可留在开发仓库。
 

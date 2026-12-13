@@ -3,7 +3,7 @@
 //
 // CHANGELOG
 //   - 2026-12-08  在独立 Worker 内复用匹配模板与字形画布。
-import {createFrameRecognizer} from "./ancestor-scan.js?v=20261208-parallel-scan";
+import {createFrameRecognizer} from "./ancestor-scan.js?v=20261213-frame-quality";
 
 let recognize;
 self.addEventListener("message", ({data}) => {

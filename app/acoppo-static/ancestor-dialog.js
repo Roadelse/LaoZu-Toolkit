@@ -6,8 +6,8 @@
 //   - 2026-12-07  按需识别、保存及显示可复制的昵称。
 //   - 2026-12-07  显示录屏昵称，支持属性图标多选。
 //   - 2026-12-07  增加导入、粘贴、进度、按属性查看及本地保存。
-import {prepareAncestorScan} from "./ancestor-scan.js?v=20261208-parallel-scan";
-import {scanAncestorVideo} from "./ancestor-video.js?v=20261208-sequential-decode";
+import {prepareAncestorScan} from "./ancestor-scan.js?v=20261213-frame-quality";
+import {scanAncestorVideo} from "./ancestor-video.js?v=20261213-pixels";
 
 const byElement = "金木水火土雷邪体";
 let mounted = false;
@@ -51,6 +51,8 @@ export function mountAncestorDialog(catalog, {badgeImage, ancestorIdentity, ance
   const clearHistory = id("ancestor-clear-history");
   const progress = id("ancestor-progress");
   const status = id("ancestor-status");
+  const threads = id("ancestor-threads");
+  const timing = id("ancestor-timing");
   const elementFilter = id("ancestor-element");
   const clearElement = id("ancestor-clear-element");
   const sortRule = id("ancestor-sort");
@@ -67,6 +69,47 @@ export function mountAncestorDialog(catalog, {badgeImage, ancestorIdentity, ance
     status.textContent = text;
     status.classList.toggle("error", error);
   };
+
+  function showTiming(profile, prepareMs, totalMs) {
+    const seconds = ms => (ms / 1000).toFixed(2) + " 秒";
+    const paths = {webcodecs: "WebCodecs", wasm: "HEVC 软件解码", native: "浏览器逐帧跳转"};
+    const info = timing.querySelector("dl");
+    info.replaceChildren();
+    const add = (label, value) => {
+      const row = el("div");
+      row.append(el("dt", "", label), el("dd", "", value));
+      info.append(row);
+    };
+    timing.querySelector("strong").textContent = seconds(totalMs);
+    add("模板准备", seconds(prepareMs));
+    add("视频扫描", seconds(profile.framesMs));
+    add("昵称识别与词条复核", seconds(profile.ocrMs));
+    add("清单整理与保存", seconds(Math.max(0, totalMs - prepareMs - profile.framesMs - profile.ocrMs)));
+    info.append(el("dt", "timing-section", "视频扫描明细"));
+    if (profile.restarts) add("解码回退（" + profile.restarts + " 次）", seconds(profile.retryMs));
+    add("解码等待", seconds(profile.decodeWaitMs));
+    add("取图与缩放", seconds(profile.drawMs));
+    add("定位与追踪", seconds(profile.alignMs));
+    add("裁片筛选", seconds(profile.cropMs));
+    add("识别结果合并", seconds(profile.mergeMs));
+    const accounted = profile.retryMs + profile.decodeWaitMs + profile.drawMs + profile.alignMs +
+      profile.cropMs + profile.mergeMs;
+    add("匹配等待与调度", seconds(Math.max(0, profile.framesMs - accounted)));
+    info.append(el("dt", "timing-section", "解码与并行处理（累计用时可重叠）"));
+    add("解码方式", paths[profile.decodePath] + (profile.preferSoftware ? "（请求软件解码）" : ""));
+    if (profile.pixelFormat) add("像素格式", profile.pixelFormat);
+    add("亮度检测", profile.motionFailed ? "读取失败" : profile.motionFrames + " 帧");
+    add("亮度读取与检测", seconds(profile.motionMs));
+    add("RGBA 复制", seconds(profile.rgbaMs));
+    add("画布写入、缩放及其他", seconds(Math.max(0, profile.drawMs - profile.motionMs - profile.rgbaMs)));
+    add("总帧 / 局部读取 / 跳过", [profile.frames, profile.copiedFrames, profile.skippedFrames].join(" / "));
+    add("帧识别线程", profile.workerFrames ? profile.workers : "主线程");
+    add("OCR 线程", profile.ocrWorkers);
+    add("角标匹配（累计）", seconds(profile.badgeMs));
+    add("词条匹配（累计）", seconds(profile.termMs));
+    timing.open = false;
+    timing.hidden = false;
+  }
 
   function render() {
     id("ancestor-results-head").hidden = !data;
@@ -184,6 +227,7 @@ export function mountAncestorDialog(catalog, {badgeImage, ancestorIdentity, ance
       return;
     }
     data = null;
+    timing.hidden = true;
     clearElementFilters();
     say("已清除前辈历史数据。");
   });
@@ -198,6 +242,9 @@ export function mountAncestorDialog(catalog, {badgeImage, ancestorIdentity, ance
       say("请选择视频文件。", true);
       return;
     }
+    const start = performance.now();
+    timing.hidden = true;
+    threads.disabled = true;
     filename.textContent = file.name || "已粘贴录屏";
     job = new AbortController();
     const {signal} = job;
@@ -210,11 +257,12 @@ export function mountAncestorDialog(catalog, {badgeImage, ancestorIdentity, ance
     try {
       templates ??= await prepareAncestorScan(catalog.values());
       signal.throwIfAborted();
-      const scanned = await scanAncestorVideo(file, templates, (fraction, phase) => {
+      const prepareMs = performance.now() - start;
+      const {profile, ...scanned} = await scanAncestorVideo(file, templates, (fraction, phase) => {
         if (fraction === null) progress.removeAttribute("value");
         else progress.value = fraction;
         say(phase || "正在识别前辈与词条 · " + Math.round(fraction * 100) + "%");
-      }, signal);
+      }, signal, Number(threads.value));
       signal.throwIfAborted();
       if (!scanned.ancestors.some(card => card.element && card.slots.some(value => catalog.has(value)))) {
         throw new Error("未找到可识别的前辈。请录制「选择前辈随机继承后天词条」列表。");
@@ -232,12 +280,14 @@ export function mountAncestorDialog(catalog, {badgeImage, ancestorIdentity, ance
       } catch {
         say("解析完成，浏览器本地存储不可用。" + nameSummary + gap, true);
       }
+      showTiming(profile, prepareMs, performance.now() - start);
     } catch (error) {
       say(signal.aborted ? "已取消解析。" : error.message || "无法解析录屏。", !signal.aborted);
     } finally {
       job = null;
       cancel.hidden = true;
       input.disabled = false;
+      threads.disabled = false;
       clearHistory.disabled = false;
       progress.hidden = true;
     }

@@ -35,14 +35,9 @@ main.wrap {
 }
 
 .tool-seal {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
+  display: block;
   border-radius: 10px;
-  background: #1e4840;
-  color: #f3efdb;
-  font: 28px "Noto Serif SC", serif;
+  flex-shrink: 0;
 }
 
 .tool-actions {
@@ -60,6 +55,7 @@ main.wrap {
 }
 
 .tool-hero {
+  min-height: 144px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -99,4 +95,11 @@ main.wrap {
     grid-auto-rows: 42px;
   }
   .tool-header-inner:not(:has(> .tool-nav)) { grid-template-areas: "brand" "actions"; }
+}
+
+@media (max-width: 680px) {
+  .tool-hero { min-height: 172px; }
+}
+@media (max-width: 520px) {
+  .tool-hero { min-height: 208px; }
 }

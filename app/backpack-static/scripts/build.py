@@ -208,6 +208,8 @@ def main():
         shutil.copyfile(APP.parent / "acoppo-static" / "tool-shell.css", staging / "tool-shell.css")
         shutil.copytree(APP / "src" / "optimizer", staging / "optimizer")
         shutil.copytree(APP / "src" / "recognition", staging / "recognition")
+        (staging / "img").mkdir()
+        shutil.copyfile(ROOT / "assets/icon-laozu-toolbox.png", staging / "img/icon-laozu-toolbox.png")
         build_catalog(staging, args.catalog.resolve())
         build_solver(staging, args.emcc)
         build_kernels(APP, staging, args.emcc)

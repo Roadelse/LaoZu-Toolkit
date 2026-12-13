@@ -365,14 +365,8 @@ function recognitionProfile() {
   const counts = el("profile-confirmations");
   counts.replaceChildren();
   const confirmation = profile.confirmations;
-  const confirmationNote = el("profile-confirmation-note");
-  confirmationNote.hidden = !confirmation?.seam_art_checked;
-  if (confirmation?.seam_art_checked) {
-    confirmationNote.textContent = `直接定组中有 ${confirmation.seam_art_checked} 件仍做了例行原画校验。`;
-  }
   if (confirmation) {
-    for (const [key, label] of [["seam", "格缝与字段直接确认"], ["outside_direct", "上方字段直接确认"], ["art", "需原画确认"],
-                                ["outside", "其中上方装备"], ["unconfirmed", "装备待确认"]]) {
+    for (const [key, label] of [["outside", "上方装备"], ["unconfirmed", "装备待确认"]]) {
       if (key === "unconfirmed" && !confirmation[key]) continue;
       const row = document.createElement("div");
       const term = document.createElement("dt");
@@ -1049,7 +1043,7 @@ function resetScreenshot(filename, objectUrl = null) {
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
   if (el("equipment-dialog").open) el("equipment-dialog").close();
   el("allow-expansion").checked = false;
-  el("fill-first").checked = false;
+  el("fill-first").checked = true;
   Object.assign(state, {filename, objectUrl, image: null, scene: null, result: null, progress: null, solveRequest: null, selected: null,
     filter: "all", phase: "scan", solveError: "", scanError: "",
     revision: 0, nextAddition: 1, hidden: new Set(), selectedCell: null, unlockedCells: new Map(),
@@ -1109,10 +1103,11 @@ function showExternalJob(job, {open = false} = {}) {
     external.currentId = job.id;
     external.deferredId = null;
     external.paused = false;
-    form.elements.mode.value = "quick";
+    const generation = resetScreenshot(job.filename);
+    el("allow-expansion").checked = Boolean(job.options?.allow_expansion);
+    form.elements.mode.value = job.options?.best_resonance ? "deep" : "quick";
     form.elements.objective.value = "resonance";
     renderBudgetOptions();
-    const generation = resetScreenshot(job.filename);
     if (job.image_url) {
       const image = new Image();
       image.src = job.image_url;

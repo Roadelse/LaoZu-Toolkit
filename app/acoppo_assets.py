@@ -25,6 +25,7 @@ def acoppo_images():
         if not ACOPPO_IMAGE.fullmatch(destination) or not EXPORTED_IMAGE.fullmatch(source):
             raise ValueError(f"无效的前辈机缘图片引用：{destination}")
         images[destination] = CATALOG.parent / source
+    images["img/icon-laozu-toolbox.png"] = CATALOG.parent / "icon-laozu-toolbox.png"
     return images
 
 

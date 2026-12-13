@@ -11,6 +11,7 @@ Screenshot/
 /assets/images/
 /app/acoppo-static/img/citiaodi_*.png
 /app/acoppo-static/img/badges/
+/app/acoppo-static/img/icon-laozu-toolbox.png
 /app/acoppo-static/vendor/
 /app/acoppo-static/vendor-build/node_modules/
 .local/

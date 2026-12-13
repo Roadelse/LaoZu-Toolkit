@@ -2,6 +2,7 @@
 // < Last Update @ 2026-12-07 23:36:21 >
 //
 // CHANGELOG
+//   - 2026-12-13  首选昵称裁片未通过校验时，再用次优裁片识别。
 //   - 2026-12-07  直接读取从当前视频帧提取的像素。
 //   - 2026-12-07  使用 PP-OCRv6 tiny，在 Worker 中解码昵称文字。
 import * as ort from "./vendor/nickname-ocr/ort.wasm.min.mjs";
@@ -131,7 +132,11 @@ self.addEventListener("message", async ({data: items}) => {
     session = await ort.InferenceSession.create(model, {executionProviders: ["wasm"]});
     const nicknames = [];
     for (const [i, item] of items.entries()) {
-      const nickname = await readNickname(session, characters, item.pixels);
+      const read = async pixels => {
+        const text = await readNickname(session, characters, pixels);
+        return item.choices && !item.choices.includes(text) ? null : text;
+      };
+      const nickname = await read(item.pixels) ?? (item.alternate ? await read(item.alternate) : null);
       if (nickname) nicknames.push({index: item.index, nickname});
       self.postMessage({done: i + 1});
     }

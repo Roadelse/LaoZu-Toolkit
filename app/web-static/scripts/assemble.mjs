@@ -12,6 +12,7 @@ import {fileURLToPath} from "node:url";
 const host = fileURLToPath(new URL("../", import.meta.url));
 const repo = join(host, "../..");
 const backpack = join(host, "../backpack-static/dist");
+const backpackSource = join(host, "../backpack-static/src");
 const acoppo = join(host, "../acoppo-static");
 const localBadges = join(acoppo, "img", "badges");
 const dist = join(host, "dist");
@@ -21,7 +22,7 @@ const stamp = ".assembly.json";
 const prepare = join(acoppo, "vendor-build/prepare.mjs");
 const python = process.env.LAOZU_PYTHON || "python3";
 const includeAcoppo = path => !basename(path).startsWith(".")
-  && path !== localBadges && !/^citiaodi_.*\.png$/.test(basename(path));
+  && path !== join(acoppo, "img/icon-laozu-toolbox.png") && path !== localBadges && !/^citiaodi_.*\.png$/.test(basename(path));
 
 async function acoppoSources() {
   return (await readdir(acoppo))
@@ -43,8 +44,9 @@ async function fingerprint(sources) {
   const inputs = [
     fileURLToPath(import.meta.url),
     ...["../tool-nav.css", "../acoppo_assets.py", "../../assets/catalog.json",
-      "../../assets/images.zip", "../../component/common/asset_images.py"].map(path => join(host, path)),
+      "../../assets/images.zip", "../../assets/icon-laozu-toolbox.png", "../../component/common/asset_images.py"].map(path => join(host, path)),
     ...await files(backpack),
+    ...await files(backpackSource),
     ...await files(join(acoppo, "vendor-build"), path => includeAcoppo(path) && basename(path) !== "node_modules"),
     ...(await Promise.all(sources.map(path =>
       ["img", "vendor"].includes(basename(path)) ? files(path, includeAcoppo) : [path]))).flat(),
@@ -85,7 +87,12 @@ const site = join(workspace, "site");
 const previous = join(workspace, "previous");
 let keepPrevious = false;
 try {
-  await cp(backpack, site, {recursive: true});
+  await cp(backpack, site, {recursive: true, filter: path =>
+    path === backpack || !["optimizer", "recognition"].includes(basename(path))});
+  await cp(backpackSource, site, {recursive: true, filter: path =>
+    path === backpackSource || ["optimizer", "recognition"].includes(basename(path)) || /\.(html|css|js)$/.test(path)});
+
+  await cp(join(repo, "assets/icon-laozu-toolbox.png"), join(site, "img/icon-laozu-toolbox.png"));
   const acoppoTarget = join(site, "acoppo");
   for (const source of sources) {
     await cp(source, join(acoppoTarget, basename(source)), {recursive: true, filter: includeAcoppo});

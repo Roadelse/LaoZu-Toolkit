@@ -55,14 +55,14 @@ class Feed:
                 self.connection = status
                 self.changed()
 
-    def begin(self, job_id, content, mime):
+    def begin(self, job_id, content, mime, options=None):
         """保存原始截图并发布新任务。"""
         with self.condition:
             self.images[job_id] = (content, mime)
             self.images.move_to_end(job_id)
             while len(self.images) > 6:
                 self.images.popitem(last=False)
-            self.job = {"id": job_id, "phase": "scanning", "image_url": f"{IMAGE_PREFIX}{job_id}",
+            self.job = {"id": job_id, "options": options or {}, "phase": "scanning", "image_url": f"{IMAGE_PREFIX}{job_id}",
                         "filename": "QQ 截图" + (".png" if mime == "image/png" else ".jpg")}
             self.changed()
 

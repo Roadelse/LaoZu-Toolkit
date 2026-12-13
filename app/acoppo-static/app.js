@@ -210,21 +210,26 @@ function scheduleOwnerHide() {
   ownerHideTimer = setTimeout(hideFateOwners, 180);
 }
 
-forest.addEventListener("pointerover", event => {
-  if (!highlightOwnedFates.checked || event.pointerType === "touch") return;
+document.addEventListener("pointerover", event => {
+  if (event.pointerType === "touch") return;
   const tag = event.target.closest(".fate-tag");
   const node = tag?.closest("[data-node]");
-  if (!node || node.classList.contains("effect-muted")) return;
+  if (!node) return;
   const id = Number(node.dataset.node);
-  const owners = ownedFates.get(id);
-  if (!owners?.length) return;
+  const fate = byId.get(id);
+  if (!fate) return;
+  const owners = highlightOwnedFates.checked ? ownedFates.get(id) ?? [] : [];
   clearTimeout(ownerHideTimer);
   if (ownerAnchor === tag) return;
   hideFateOwners();
   ownerAnchor = tag;
   tag.setAttribute("aria-describedby", ownerPanel.id);
-  $("fate-owners-name").textContent = byId.get(id).name;
-  $("fate-owners-count").textContent = owners.length + " 位前辈";
+  const host = tag.closest("dialog") ?? document.body;
+  if (ownerPanel.parentElement !== host) host.append(ownerPanel);
+  $("fate-owners-name").textContent = fate.name;
+  $("fate-effect").textContent = fate.effect;
+  $("fate-owners-count").textContent = owners.length ? owners.length + " 位前辈" : "";
+  ownerList.hidden = !owners.length;
   ownerList.replaceChildren(...owners.map(ancestor => {
     const row = el("li", "fate-owner");
     const {portrait, name} = ancestorIdentity(ancestor);
@@ -237,12 +242,14 @@ forest.addEventListener("pointerover", event => {
   ownerList.scrollTop = 0;
   placeFateOwners();
 });
-forest.addEventListener("pointerout", event => {
+document.addEventListener("pointerout", event => {
   if (ownerAnchor?.contains(event.target) && !ownerAnchor.contains(event.relatedTarget) &&
       !ownerPanel.contains(event.relatedTarget)) scheduleOwnerHide();
 });
 ownerPanel.addEventListener("pointerenter", () => clearTimeout(ownerHideTimer));
 ownerPanel.addEventListener("pointerleave", scheduleOwnerHide);
+detail.addEventListener("close", hideFateOwners);
+detail.addEventListener("scroll", placeFateOwners, {passive: true});
 window.addEventListener("resize", placeFateOwners);
 window.addEventListener("scroll", placeFateOwners, {passive: true});
 
@@ -632,7 +639,7 @@ $("settings-open").onclick = () => settings.showModal();
 $("filter-help-open").onclick = () => filterHelp.showModal();
 $("ancestors-open").onclick = async () => {
   try {
-    const {mountAncestorDialog} = await import("./ancestor-dialog.js?v=20261208-sequential-decode");
+    const {mountAncestorDialog} = await import("./ancestor-dialog.js?v=20261213-pixels");
     mountAncestorDialog(byId, {badgeImage, ancestorIdentity, ancestorSlots}, ancestorStore);
   } catch {
     $("ancestor-status").textContent = "请通过静态网站或本地 HTTP 地址打开页面，以加载录屏解析。";
