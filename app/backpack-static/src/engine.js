@@ -92,14 +92,20 @@ function request(type, payload, {onState, onFrame, signal, transfer = []} = {}) 
   });
 }
 
+// 移动端传入原分辨率 ImageData，保留主线程样本用于快速复核和取消后的会话恢复。
+async function analyzeFrame(file, options, current) {
+  const raw = file instanceof ImageData;
+  const screenshot = raw ? file : await file.arrayBuffer();
+  if (!current()) throw new DOMException("截图会话已更换。", "AbortError");
+  return request("analyze", {screenshot}, {...options, transfer:raw ? [] : [screenshot]});
+}
+
 export async function analyzeScreenshot(file, onState) {
   const version = ++sceneVersion;
   activeScene = undefined;
   const replaced = new DOMException("截图已更换。", "AbortError");
   if (requests.size) stopWorker(replaced);
-  const screenshot = await file.arrayBuffer();
-  if (version !== sceneVersion) throw replaced;
-  const [scene] = await request("analyze", {screenshot}, {onState, transfer: [screenshot]});
+  const [scene] = await analyzeFrame(file, {onState}, () => version === sceneVersion);
   if (version !== sceneVersion) throw replaced;
   activeScene = {version, file, worker, engineId: scene.id};
   return {...scene, id: version};
@@ -110,9 +116,7 @@ export async function optimizeScreenshot(scene, options, onFrame, signal) {
   if (!current || current.version !== scene) throw new Error("截图会话已更换，请重新识别。");
   if (current.worker !== worker) {
     // 取消同步 WASM 搜索时会终止 Worker，下一次求解重建原截图的会话。
-    const screenshot = await current.file.arrayBuffer();
-    if (current !== activeScene) throw new DOMException("截图已更换。", "AbortError");
-    const [restored] = await request("analyze", {screenshot}, {signal, transfer: [screenshot]});
+    const [restored] = await analyzeFrame(current.file, {signal}, () => current === activeScene);
     current.worker = worker;
     current.engineId = restored.id;
   }

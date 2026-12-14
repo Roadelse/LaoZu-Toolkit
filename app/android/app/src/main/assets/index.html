@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#213932;font:15px/1.5 sans-serif}
+header,footer,.row,.slider{display:flex;align-items:center;gap:6px}header,footer{position:sticky;background:#f8f6ef;padding:9px 13px;z-index:1}
+header{top:0;border-bottom:1px solid #deded5}header b{flex:1;font-size:17px}#exit{color:#90462e;background:transparent}
+footer{bottom:0}main{padding:10px 14px}button{border:0;border-radius:10px;padding:12px 10px;background:#e1ece5;color:#184b40;font:bold 14px sans-serif}
+.primary{background:#14634f;color:white}.row>*,footer>*{flex:1}
+label,summary{display:block;margin:9px 0}input{accent-color:#14634f}
+.row label{margin:4px 0 8px;min-width:0;text-align:center}
+.row input{position:absolute;opacity:0}.row span{display:block;padding:8px 0;background:#ebece5;border-radius:8px}
+.row input:checked+span{background:#d8ede3;color:#09593d;box-shadow:inset 0 0 0 2px #29735c;font-weight:bold}
+.slider input{flex:1;width:0;height:30px}.slider output{min-width:65px;text-align:right;font-variant-numeric:tabular-nums}
+p{white-space:pre-line;margin:9px 0}#status{background:#efe8d5;color:#73441b;padding:10px;border-radius:8px}
+img{width:100%;border-radius:8px}small{color:#52685e}summary{font-weight:bold}summary:before{content:'▸ '}
+details[open]>summary:before{content:'▾ '}#start{width:100%;font-size:16px}#report{font-size:14px}
+#report p{font-variant-numeric:tabular-nums;white-space:pre-wrap}#report details{border-top:1px solid #ddd}
+[hidden]{display:none}
+</style>
+<header><b>老祖 · 背包助手</b><button id="exit">退出</button><button id="close">收起</button></header>
+<main>
+<details id="options" open><summary>优化设置</summary>
+<div class="row">
+<label><input type="radio" name="mode" value="quick" checked><span>快速</span></label>
+<label><input type="radio" name="mode" value="deep"><span>最优</span></label>
+</div>
+<div id="goals">
+<div class="row">
+<label><input type="radio" name="objective" value="resonance" checked><span>共鸣</span></label>
+<label><input type="radio" name="objective" value="health"><span>生命</span></label>
+<label><input type="radio" name="objective" value="attack"><span>攻击</span></label>
+<label><input type="radio" name="objective" value="defense"><span>防御</span></label>
+</div>
+<label><input id="fill" type="checkbox" checked> 优先满格</label>
+</div>
+<small id="hint">快速模式优先填格，再优化共鸣。</small>
+<label><input id="expand" type="checkbox"> 允许扩格</label>
+<small>有锁格时自动快速装入。扩格仅供预览，请手动扩格后重新优化。</small>
+<p>搜索时限</p>
+<div class="row">
+<label><input type="radio" name="budget" value="1"><span>1 秒</span></label>
+<label><input type="radio" name="budget" value="3"><span>3 秒</span></label>
+<label><input type="radio" name="budget" value="5"><span>5 秒</span></label>
+<label><input type="radio" name="budget" value="10" checked><span>10 秒</span></label>
+<label><input type="radio" name="budget" value="20"><span>20 秒</span></label>
+</div>
+<small>开始前请确认上方所有装备完整可见，没有屏外或只显示一半的装备。单张截图无法判断屏外库存。</small>
+</details>
+<details id="motion"><summary>摆放速度与复核</summary>
+<label><input type="checkbox" id="fast" checked> 快速复核已知装备</label>
+<small>按首次截图匹配上方装备，抽样校验棋盘。匹配不确定或最后一步时完整识别。关闭后每步完整识别。</small>
+<label class="slider">拖动时长<input type="range" id="drag" min="150" max="1000" step="10" value="480"><output></output></label>
+<label class="slider">动画等待<input type="range" id="settle" min="100" max="1500" step="10" value="650"><output></output></label>
+<label class="slider">浮层隐藏<input type="range" id="hide" min="50" max="300" step="10" value="160"><output></output></label>
+<label class="slider">手势准备<input type="range" id="prepare" min="30" max="300" step="10" value="100"><output></output></label>
+<div class="row"><button id="faster">较快</button><button id="reset">恢复默认</button></div>
+<small>下次执行生效。若画面未稳定或拖动失败，请调高等待时间。</small>
+</details>
+<button id="start" class="primary">开始优化</button>
+<p id="status">加载引擎中… 若长时间无响应，请更新系统 WebView。</p>
+<details id="report" hidden><summary id="totals"></summary><div id="breakdown"></div></details>
+<section id="result" hidden><b id="score"></b><p id="note"></p>
+<img id="preview" alt="目标棋盘">
+<p id="move"></p><details><summary>待移动及未部署装备</summary><p id="list"></p></details>
+</section>
+</main>
+<footer hidden><button id="one" class="primary">摆放一步</button><button id="auto">连续摆放</button></footer>
+<script type="module" src="./main.js"></script></html>

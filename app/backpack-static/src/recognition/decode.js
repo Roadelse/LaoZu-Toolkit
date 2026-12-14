@@ -78,17 +78,27 @@ export function screenshotMetadata(bytes) {
 }
 
 export async function decodeScreenshot(bytes) {
-  const {type, width, height} = screenshotMetadata(bytes);
+  const raw = bytes instanceof ImageData;
+  const {type, width, height} = raw ? bytes : screenshotMetadata(bytes);
+  if (width * height > 24_000_000) throw new Error(unsupported);
   let bitmap;
   try {
-    bitmap = await createImageBitmap(new Blob([bytes], {type}), {
-      imageOrientation: "none", colorSpaceConversion: "none", premultiplyAlpha: "none",
-    });
-    if (bitmap.width !== width || bitmap.height !== height) throw new Error(invalid);
     const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext("2d", {willReadFrequently: true});
-    context.drawImage(bitmap, 0, 0);
-    const rgba = context.getImageData(0, 0, width, height).data;
+    let rgba;
+    if (raw) {
+      // 先生成可重复裁绘的位图，避免 WebView 在逐格 drawImage 时反复转换整帧。
+      rgba = bytes.data;
+      context.putImageData(bytes, 0, 0);
+      bitmap = canvas.transferToImageBitmap();
+    } else {
+      bitmap = await createImageBitmap(new Blob([bytes], {type}), {
+        imageOrientation: "none", colorSpaceConversion: "none", premultiplyAlpha: "none",
+      });
+      if (bitmap.width !== width || bitmap.height !== height) throw new Error(invalid);
+      context.drawImage(bitmap, 0, 0);
+      rgba = context.getImageData(0, 0, width, height).data;
+    }
     const rgb = new Uint8Array(width * height * 3);
     for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
       rgb[j] = rgba[i];

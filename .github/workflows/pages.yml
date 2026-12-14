@@ -8,6 +8,7 @@ on:
       - "app/backpack-static/**"
       - "app/acoppo-static/**"
       - "app/web-static/**"
+      - "material/android-app-demo.mp4"
       - "app/tool-nav.css"
       - "app/acoppo_assets.py"
       - "assets/catalog.json"
@@ -62,6 +63,7 @@ jobs:
         run: |
           node app/web-static/scripts/assemble.mjs
           test -s app/web-static/dist/index.html
+          test -s app/web-static/dist/material/android-app-demo.mp4
           test -s app/web-static/dist/acoppo/index.html
           test -s app/web-static/dist/bitboard.wasm
           test -s app/web-static/dist/image-kernels.wasm

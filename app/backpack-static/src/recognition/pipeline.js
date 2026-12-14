@@ -22,7 +22,8 @@ const STAGES = [
   ["board", "棋盘识别", {geometry: "定位棋盘与格线", classification: "单元格状态分类", gap_segments: "整理格缝与交点"}],
   ["inside", "棋盘内装备识别", {preparation: "取样与格缝分组", matching: "候选匹配与占格覆盖",
     recovery: "冲突修复与回查", finalization: "装备整理与觉醒读取"}],
-  ["outside", "上方待摆放装备识别", {anchors: "检索角标与校准偏移", projection: "格形投影与字段筛选",
+  ["outside", "上方待摆放装备识别", {retry: "回退前的分带识别", bandSearch: "分带检索角标",
+    fullSearch: "全区检索角标", calibration: "盘内偏移校准", refinement: "原图角标精定位", projection: "格形投影与字段筛选",
     matching: "候选确认与原画比对", recovery: "候选补检与去重", finalization: "觉醒读取与残留检查"}],
 ];
 const ms = (value) => Math.round(value * 100) / 100;
@@ -162,7 +163,7 @@ function validate(result, image, catalog, resources, getArt, readAwakening) {
         if (!agrees) issues.push({region: "inside", instance_id: item.instance_id, reason: "EQUIPMENT_FIELDS_UNVERIFIED"});
       }
     }
-    for (const instance of unverifiedOutside(checked.outside, image, width, height, board, inside, catalog,
+    for (const instance of unverifiedOutside(checked.outside, image, width, board, outside.scan, catalog,
       resources, getArt, readAwakening)) {
       issues.push({region: "outside", instance_id: instance, reason: "EQUIPMENT_FIELDS_UNVERIFIED"});
     }

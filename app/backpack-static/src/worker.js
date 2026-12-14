@@ -64,7 +64,7 @@ async function execute({id, type, screenshot, scene, options}) {
     for (const {bitmap} of sprites.values()) bitmap.close();
     sprites.clear();
     current = undefined;
-    const bytes = new Uint8Array(screenshot);
+    const bytes = screenshot instanceof ImageData ? screenshot : new Uint8Array(screenshot);
     const decoding = performance.now();
     const {bitmap, rgb, width, height} = await decodeScreenshot(bytes);
     let analysis;

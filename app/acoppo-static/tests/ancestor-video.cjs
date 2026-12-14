@@ -23,7 +23,7 @@ const {basename, resolve} = require("node:path");
 
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const scrolling = process.argv[2] === "--1213";
-const input = resolve(scrolling ? process.argv[3] || ".local/后天机缘继承列表-1213.mp4" :
+const input = resolve(scrolling ? process.argv[3] || "Screenshot/houtian/后天机缘继承列表-1213.mp4" :
   process.argv[2] || ".local/后天机缘继承列表.mp4");
 const expectedCount = scrolling ? 80 : 66;
 const repo = resolve(__dirname, "../../..");
@@ -56,6 +56,56 @@ async function run() {
     assert(await ownedToggle.isDisabled());
     await open();
     await dialog.waitFor();
+    if (process.argv[2] === "--screenshots") {
+      const files = ["8FDFC11A30AE1CD87012215CE2AAD009", "B1B58D84ADAE8B4674AD55DC52EF3051",
+        "ECECC52B2D39B8E9D66B856D7D054446"].map(name => resolve(repo, "Screenshot/houtian", name + ".jpg"));
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("acoppo:ancestor-list:v1")));
+      const ready = () => page.locator("#ancestor-progress").waitFor({state: "hidden"});
+      await page.locator("#ancestor-video").setInputFiles(files.slice(0, 2));
+      await ready();
+      const first = await stored();
+      assert.equal(first.ancestors.length, 2);
+      await page.reload();
+      await open();
+      await dialog.waitFor();
+      assert.match(await page.locator("#ancestor-summary").innerText(), /解析时间/);
+      await page.evaluate(async names => {
+        const transfer = new DataTransfer();
+        for (const name of names) {
+          const blob = await (await fetch("/Screenshot/houtian/" + name)).blob();
+          transfer.items.add(new File([blob], name, {type: blob.type}));
+        }
+        document.dispatchEvent(new ClipboardEvent("paste", {clipboardData: transfer}));
+      }, files.slice(1).map(file => basename(file)));
+      await ready();
+      const saved = await stored();
+      assert(saved.savedAt > first.savedAt);
+      assert.match(await page.locator("#ancestor-status").innerText(), /新增 1 位，重复 1 位/);
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("acoppo:ancestor-list:v1"))
+        .ancestors.map(card => [card.nickname, card.element, ...card.slots.map(id => byId.get(id).name)])), [
+        ["限8", "体", "裂魂刀枪", "御幡小成", "青芒枯荣", "剑御小成"],
+        ["后胚", "体", "罗汉金刚", "异窍", "御窍", "健美先生"],
+        ["后胚御锤体", "体", "锤魂撼岳", "千机异胎", "贴身保镖", "博浪锤胎"],
+      ]);
+      assert(saved.ancestors.every(card => card.portrait.startsWith("data:image/jpeg")));
+      assert.deepEqual(outside.filter(url => url.startsWith("http")), []);
+      assert.deepEqual(pageErrors, []);
+      // 验证真实缺口保留提示和定位时间，旧版清单没有时间也可恢复。
+      for (const locations of [["16.2 秒附近"], undefined]) {
+        await page.evaluate(gapLocations => {
+          const key = "acoppo:ancestor-list:v1";
+          localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key)), gaps: 1, gapLocations}));
+        }, locations);
+        await page.reload();
+        await open();
+        await dialog.waitFor();
+        const warning = await page.locator("#ancestor-status").innerText();
+        assert.match(warning, /1 处可能漏掉前辈/);
+        assert.equal(warning.includes("16.2 秒附近"), !!locations);
+      }
+      console.log("弟子截图多选、粘贴、刷新、去重和解析时间验证通过。");
+      return;
+    }
     const cancelScan = page.getByRole("button", {name: "取消解析", exact: true});
     const clearHistory = page.getByRole("button", {name: "清除历史数据", exact: true});
     assert.equal(await page.getByRole("button", {name: "解析录屏", exact: true}).count(), 0);
@@ -109,6 +159,7 @@ async function run() {
     });
     const {cards} = report;
     assert.equal(report.gaps, 0);
+    assert.doesNotMatch(await page.locator("#ancestor-status").textContent(), /可能漏掉前辈|未确认重叠/);
     assert.equal(cards.length, expectedCount);
     assert(cards.every(card => card.element && card.portrait && card.slots.every(value => value !== null)));
     assert(cards.every(card => !("nicknamePixels" in card) &&

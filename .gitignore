@@ -36,3 +36,11 @@ ade.*
 .ade-*
 .ade_*
 .ade.*
+
+# Local Android signing material
+*.jks
+*.keystore
+*.p12
+*.pfx
+release-password.gpg
+.laozu-signing/

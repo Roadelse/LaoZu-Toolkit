@@ -94,15 +94,18 @@ function measureOffsets(image, width, board, inside, resources) {
     [key, [median(pairs.map(([x]) => x)), median(pairs.map(([, y]) => y))]]));
 }
 
-export function scanOutside(image, width, height, location, inside, resources) {
+export function scanOutside(image, width, height, location, inside, resources, full) {
   const {board} = location;
   const {outsideMarkers, backgrounds, digits, kernels} = resources;
   const top = roundEven(height * 0.10);
   const bottom = Math.min(roundEven(height * 0.40), Math.trunc(board.bounds.top));
-  const [found, truncated] = findAnchors(image, width, top, bottom, board, outsideMarkers, backgrounds, digits, kernels);
+  const start = performance.now();
+  const [found, truncated] = findAnchors(image, width, top, bottom, board, outsideMarkers, backgrounds, digits, kernels, full);
+  const searched = performance.now();
   const offsets = found.length ? measureOffsets(image, width, board, inside, resources) : new Map();
+  const calibrated = performance.now();
   const anchors = found.map((marker) => locateMarker(image, width, marker, resources)[1]);
-  return {top, bottom, anchors, truncated, offsets};
+  return {top, bottom, anchors, truncated, offsets, searchMs: searched - start, calibrationMs: calibrated - searched};
 }
 
 function ringFit(pixel, imageWidth, x, y, {rgb, positions}) {

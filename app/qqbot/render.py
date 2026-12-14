@@ -16,13 +16,39 @@ from component.common.geometry import pixel_box
 from component.optimizer.rendering import INK, MUTED, PAPER, chinese_font
 
 
+def mark_expansions(board, geometry, expanded, font_path):
+    """用原图单元格边界相对棋盘裁片的偏移绘制扩格标记。"""
+    origin_x, origin_y, _, _ = pixel_box(geometry["board"]["bounds"])
+    draw = ImageDraw.Draw(board)
+    gold, edge = "#ffd268", "#5a3811"
+    for cell in geometry["cells"]:
+        if (cell["row"], cell["col"]) not in expanded:
+            continue
+        left, top, right, bottom = pixel_box(cell["bounds"])
+        x, y = left - origin_x, top - origin_y
+        r, b = right - origin_x - 1, bottom - origin_y - 1
+        size = min(right - left, bottom - top)
+        stroke = max(1, round(size * 0.035))
+        draw.rectangle((x, y, r, b), outline=edge, width=stroke + 2)
+        draw.rectangle((x + 1, y + 1, r - 1, b - 1), outline=gold, width=stroke)
+        side = round(size * 0.28)
+        font_size = round(side * 0.68)
+        font = ImageFont.truetype(font_path, font_size) if font_path else ImageFont.load_default(size=font_size)
+        draw.rectangle((r - side, y, r, y + side), fill=gold, outline=edge)
+        draw.text((r - side // 2, y + side // 2), "扩" if font_path else "+", fill=edge, font=font, anchor="mm")
+
+
 def render_reply(board_png, original, document, result, scan_seconds, solve_seconds):
-    """保留棋盘原像素，在上下区域分别绘制摘要和未放入装备。"""
+    """标记实际扩格，在棋盘上下分别绘制摘要和未放入装备。"""
     with Image.open(BytesIO(board_png)) as board_file, Image.open(BytesIO(original)) as source_file:
         board = board_file.convert("RGB")
         source = source_file.convert("RGB")
 
     layout = result["after"]
+    font_path = chinese_font()
+    expanded = {tuple(cell) for cell in layout.get("expanded_cells", ())}
+    if expanded:
+        mark_expansions(board, document["board"], expanded, font_path)
     unplaced = layout["unplaced"]
     margin, top, row_height, thumb_size = 24, 162, 90, 70
     width = max(600, board.width + 2 * margin)
@@ -31,7 +57,6 @@ def render_reply(board_png, original, document, result, scan_seconds, solve_seco
     picture = Image.new("RGB", (width, height), PAPER)
     picture.paste(board, ((width - board.width) // 2, top))
     draw = ImageDraw.Draw(picture)
-    font_path = chinese_font()
     title_font, body_font, small_font = (
         ImageFont.truetype(font_path, size) if font_path else ImageFont.load_default(size=size)
         for size in (30, 21, 18)
@@ -65,6 +90,8 @@ def render_reply(board_png, original, document, result, scan_seconds, solve_seco
         counts = f"Placed {layout['equipment_count']}/{total}  |  Occupied {used}/{capacity} cells"
         heading = f"Unplaced equipment ({len(unplaced)})" if unplaced else "All equipment placed"
 
+    if expanded:
+        counts += f"  ·  金框需扩格 {len(expanded)} 格" if font_path else f"  |  Unlock {len(expanded)} (gold)"
     draw.text((margin, 16), title, fill=INK, font=title_font)
     draw.text((margin, 59), scores, fill=INK, font=body_font)
     draw.text((margin, 93), counts, fill=MUTED, font=small_font)

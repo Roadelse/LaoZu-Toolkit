@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+}
+
+android {
+    namespace 'cn.laozu.helper'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cn.laozu.helper'
+        minSdk 30
+        targetSdk 35
+        versionCode 6
+        versionName '0.5.1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('engine')
+    sourceSets.main.res.srcDir layout.buildDirectory.dir('icons')
+}
+
+def backpack = file('../../backpack-static')
+tasks.register('bundleEngine', Sync) {
+    from(new File(backpack, 'src')) {
+        include 'worker.js', 'engine.js', 'optimizer/*.js', 'recognition/*.js'
+    }
+    from(new File(backpack, 'dist')) {
+        include '*.wasm', '*.mjs', 'opencv-LICENSE.txt', 'data/*.zip', 'data/catalog.bin', 'data/equipment.json'
+    }
+    into layout.buildDirectory.dir('engine')
+    doFirst {
+        ['bitboard.wasm','image-kernels.wasm','bitboard.mjs','image-kernels.mjs',
+         'data/board.zip','data/cells.zip','data/catalog.bin','data/equipment.json'].each {
+            if (!new File(backpack, "dist/$it").isFile())
+                throw new GradleException('请先运行 python app/backpack-static/scripts/build.py')
+        }
+    }
+}
+tasks.register('bundleIcon', Sync) {
+    from '../../../assets/icon-laozu-toolbox.png'
+    into layout.buildDirectory.dir('icons/drawable-nodpi')
+    rename { 'toolbox.png' }
+}
+preBuild.dependsOn bundleEngine, bundleIcon

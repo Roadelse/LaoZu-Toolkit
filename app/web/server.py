@@ -1,19 +1,25 @@
 """组装本地背包工作台、机缘页面和 QQ 事件流。"""
 
+from hashlib import sha256
+from io import BytesIO
 import json
 import mimetypes
 from pathlib import Path
 import re
 from urllib.parse import unquote
 
+from PIL import Image
+
 from app.acoppo_assets import ACOPPO_IMAGE, acoppo_images
-from app.backpack.server import ApiError, Handler as BackpackHandler, STATIC
+from app.backpack.server import ApiError, Handler as BackpackHandler, MAX_UPLOAD, STATIC
 
 from .feed import EVENTS_URL, IMAGE_PREFIX
 
 
 APP = Path(__file__).resolve().parents[1]
 ACOPPO = APP / "acoppo-static"
+DISCIPLE_ROUTE = "/api/acoppo/disciple"
+DISCIPLE_DIR = APP.parent / "Screenshot" / "houtian"
 QQ_SETUP_ROUTE = "/api/qq/config"
 QQ_IMAGE_ROUTE = re.compile(re.escape(IMAGE_PREFIX) + r"([a-f0-9]{32})")
 HTML = "text/html; charset=utf-8"
@@ -38,6 +44,29 @@ def with_navigation(path, active):
             .replace("</head>", '  <link rel="stylesheet" href="/tool-nav.css">\n</head>').encode())
 
 
+def archive_disciple(payload):
+    try:
+        with Image.open(BytesIO(payload), formats=("JPEG", "PNG", "WEBP")) as image:
+            if image.width >= image.height or image.width * image.height > 24_000_000:
+                raise ValueError
+            suffix = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}[image.format]
+            image.load()
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        raise ApiError(400, "请上传有效的弟子竖屏截图。") from error
+    DISCIPLE_DIR.mkdir(parents=True, exist_ok=True)
+    target = DISCIPLE_DIR / (sha256(payload).hexdigest() + suffix)
+    # 兼容目录中由用户自行命名的原始截图。
+    for path in DISCIPLE_DIR.iterdir():
+        if path.is_file() and path.stat().st_size == len(payload) and path.read_bytes() == payload:
+            return False
+    try:
+        with target.open("xb") as stream:
+            stream.write(payload)
+    except FileExistsError:
+        return False
+    return True
+
+
 class Handler(BackpackHandler):
     def external_source(self):
         if not self.is_local_dashboard():
@@ -49,6 +78,11 @@ class Handler(BackpackHandler):
         return None
 
     def post_route(self, path):
+        if path == DISCIPLE_ROUTE:
+            if self.headers.get_content_type() != "application/octet-stream":
+                raise ApiError(415, "需要截图文件。")
+            self.send_json({"saved": archive_disciple(self.read_body(MAX_UPLOAD))})
+            return
         if path != QQ_SETUP_ROUTE:
             return super().post_route(path)
         configure = getattr(self.server, "qq_setup", None)
@@ -77,7 +111,9 @@ class Handler(BackpackHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
         elif path in ("/acoppo/", "/acoppo/index.html"):
-            self.send_bytes(with_navigation(ACOPPO / "index.html", "acoppo"), HTML)
+            page = with_navigation(ACOPPO / "index.html", "acoppo")
+            self.send_bytes(page.replace(b'id="ancestor-video"',
+                                         f'id="ancestor-video" data-archive="{DISCIPLE_ROUTE}"'.encode()), HTML)
         elif path.startswith("/acoppo/"):
             self.send_acoppo_asset(path.removeprefix("/acoppo/"))
         elif path == EVENTS_URL and feed is not None:

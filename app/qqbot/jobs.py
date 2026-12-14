@@ -107,6 +107,7 @@ class Jobs:
                       if isinstance(item.get("url"), str) and item["url"]
                       and str(item.get("content_type", "")).startswith("image/")]
             command_only = changes is not None and not images
+            job_options = json.dumps({**options, "command": command}) if command_only else snapshot
             tasks = [(0, "")] if command_only else images
             for sequence, url in tasks:
                 key = hashlib.sha256(json.dumps([scope, target, msg_id, sequence]).encode()).hexdigest()[:32]
@@ -114,7 +115,7 @@ class Jobs:
                 inserted = self.db.execute("""INSERT OR IGNORE INTO jobs
                     (id, scope, target, msg_id, sequence, url, created, status, options)
                     VALUES (?,?,?,?,?,?,?,?,?)""", (key, scope, target, msg_id, sequence,
-                    url if status == "pending" else "", created, status, snapshot)).rowcount
+                    url if status == "pending" else "", created, status, job_options)).rowcount
                 if inserted and status == "pending":
                     accepted += 1
                     count += 1
@@ -142,9 +143,15 @@ class Jobs:
         self.mark(key, "running")
         options = json.loads(row["options"])
         if row["sequence"] == 0:
+            if options.get("command") == "/ae":
+                self.mark(key, "done")
+                return
             expansion = "允许扩格" if options.get("allow_expansion") else "不允许扩格"
             mode = "最优共鸣（优先满格）" if options.get("best_resonance") else "快速模式"
-            await self.deliver(row, None, f"有锁格：快速装入，{expansion}。\n无锁格：{mode}。")
+            message = f"有锁格时快速装入，{expansion}。\n无锁格时使用{mode}。"
+            if options.get("command") == "/config":
+                message += "\n\n/ae 允许扩格 · /noae 禁止扩格\n/br 最优共鸣 · /nobr 快速模式"
+            await self.deliver(row, None, message)
             return
         stage = "download"
         board = None

@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#193e34">
   <link rel="icon" type="image/png" href="./img/icon-laozu-toolbox.png">
   <title>前辈机缘 · 老祖工具箱</title>
-  <link rel="stylesheet" href="./style.css?v=20261213-hover">
+  <link rel="stylesheet" href="./style.css?v=20261214-disciple">
   <link rel="stylesheet" href="./tool-shell.css">
   <script defer src="./fates.js"></script>
-  <script defer src="./app.js?v=20261213-hover"></script>
+  <script defer src="./app.js?v=20261214-scroll"></script>
 </head>
 <body>
   <header class="tool-header">
@@ -75,7 +75,7 @@
                 </g>
               </svg>
             </label>
-            <label class="filter-toggle" id="owned-fates-toggle" title="导入前辈录屏后可高亮已有机缘">
+            <label class="filter-toggle" id="owned-fates-toggle" title="导入前辈录屏或弟子截图后可高亮已有机缘">
               <input type="checkbox" id="highlight-owned-fates" aria-label="高亮前辈已有机缘" aria-controls="trees" disabled>
               <svg class="filter-tool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M8 5H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h9m-5-9h4m-4 4h2"/>
@@ -110,9 +110,9 @@
     <header class="panel-head"><h2 id="ancestors-title">前辈机缘</h2><button class="close" aria-label="关闭前辈机缘">×</button></header>
     <div class="ancestor-body">
       <div class="ancestor-import">
-        <label class="ancestor-file">选择录屏<input id="ancestor-video" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"></label>
+        <label class="ancestor-file">选择前辈录屏或弟子截图<input multiple id="ancestor-video" type="file" accept="image/png,image/jpeg,image/webp,video/*,.mp4,.mov,.m4v,.webm,.mkv"></label>
         <div class="ancestor-file-info">
-          <p id="ancestor-filename">也可以在此粘贴视频文件</p>
+          <p id="ancestor-filename">可多选或粘贴，录屏重建清单，截图追加弟子</p>
           <progress id="ancestor-progress" aria-label="解析进度" max="1" hidden></progress>
         </div>
         <label class="ancestor-threads">解析线程数
@@ -177,7 +177,7 @@
       <dt>机缘词条</dt>
       <dd>可以同时选择多个词条，含任一所选词条的机缘节点会保留原色，其余节点会变淡。启用树形图标后，词条也会参与整树筛选，隐藏没有匹配节点的树。</dd>
       <dt>前辈已有机缘</dt>
-      <dd>导入录屏后，可点击清单图标，高亮前辈已有的机缘。将鼠标移到高亮节点上可查看拥有它的前辈。与词条筛选同时使用时，满足两项条件的节点保留原色。整树的显示仍由类别、属性、形态和词条条件决定。</dd>
+      <dd>导入录屏或弟子截图后，可点击清单图标，高亮前辈已有的机缘。将鼠标移到高亮节点上可查看拥有它的前辈。与词条筛选同时使用时，满足两项条件的节点保留原色。整树的显示仍由类别、属性、形态和词条条件决定。</dd>
       <dt>清除筛选</dt>
       <dd>点击「全部」清除机缘树条件。点击树形图标下方的按钮清除词条条件。在总览按 <kbd>Esc</kbd> 可同时清除两类条件。</dd>
     </dl>

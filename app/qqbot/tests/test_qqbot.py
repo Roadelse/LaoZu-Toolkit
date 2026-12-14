@@ -22,6 +22,8 @@ from unittest.mock import patch
 from PIL import Image
 
 from app.qqbot.jobs import CAPACITY, Jobs
+from app.qqbot.render import render_reply
+from component.optimizer.rendering import chinese_font
 
 
 def png(size, color):
@@ -111,12 +113,16 @@ class QQJobsTest(unittest.IsolatedAsyncioTestCase):
                 for row in jobs.db.execute("SELECT * FROM jobs WHERE sequence=0 ORDER BY rowid").fetchall():
                     await jobs.process(row)
                 replies = {key: payload["text"] for _, _, key, payload in api.replies}
-                self.assertIn("允许扩格", replies["query"])
+                self.assertIn("快速装入，允许扩格", replies["query"])
                 self.assertIn("最优共鸣", replies["query"])
                 self.assertIn("不允许扩格", replies["other"])
-                self.assertIn("快速模式", replies["other"])
+                self.assertIn("无锁格时使用快速模式", replies["other"])
                 self.assertEqual(replies["last"], replies["other"])
-                self.assertEqual(len(api.replies), 7)
+                self.assertNotIn("expand", replies)
+                for cmd in ("/ae", "/noae", "/br", "/nobr"):
+                    self.assertIn(cmd, replies["query"])
+                    self.assertIn(cmd, replies["other"])
+                self.assertEqual(len(api.replies), 6)
                 row = jobs.db.execute("SELECT * FROM jobs WHERE msg_id='image'").fetchone()
                 self.assertEqual(json.loads(row["options"]), {"allow_expansion": True, "best_resonance": True})
 
@@ -136,7 +142,7 @@ class QQJobsTest(unittest.IsolatedAsyncioTestCase):
                 try:
                     await asyncio.wait_for(downloading.wait(), 2)
                     event = message("switch", count=0)
-                    event["d"]["content"] = "/ae"
+                    event["d"]["content"] = "/config"
                     jobs.enqueue(event)
                     async with asyncio.timeout(2):
                         while not api.replies:
@@ -147,6 +153,35 @@ class QQJobsTest(unittest.IsolatedAsyncioTestCase):
                     runner.cancel()
                     with self.assertRaises(asyncio.CancelledError):
                         await runner
+
+    def test_ae_with_image_keeps_image_job_and_only_solver_options(self):
+        with TemporaryDirectory() as directory, closing(Jobs(Path(directory), API(), Processor())) as jobs:
+            event = message("expand-photo")
+            event["d"]["content"] = "/ae"
+            self.assertEqual(jobs.enqueue(event), 1)
+            row, = jobs.db.execute("SELECT * FROM jobs").fetchall()
+            self.assertEqual(row["sequence"], 1)
+            self.assertEqual(json.loads(row["options"]), {"allow_expansion": True})
+
+    def test_gold_markers_only_on_expanded_cells(self):
+        color = (10, 60, 110)
+        board = png((202, 100), color)
+        document = {"inside": {"equipment": []}, "outside": {"equipment": []},
+                    "board": {"board": {"bounds": [80, 300, 282, 400]}, "cells": [
+                        {"row": 1, "col": 1, "bounds": [80, 300, 180, 400]},
+                        {"row": 1, "col": 2, "bounds": [182, 300, 282, 400]}]}}
+        result = {"mode": "pack", "objective": "resonance", "board": {"available_cells": 2},
+                  "before": {"scores": {"resonance": 0}},
+                  "after": {"scores": {"resonance": 2}, "equipment_count": 1, "occupied_cells": 2,
+                            "unplaced": [], "expanded_cells": [[1, 2]]}}
+        for font in (chinese_font(), None):
+            with self.subTest(font=font), patch("app.qqbot.render.chinese_font", return_value=font):
+                data = render_reply(board, ORIGINAL, document, result, 1, 2)
+                with Image.open(BytesIO(data)) as image:
+                    left = (image.width - 202) // 2
+                    self.assertEqual(image.getpixel((left + 1, 212)), color)
+                    self.assertEqual(image.getpixel((left + 103, 212)), (255, 210, 104))
+                    self.assertEqual(image.getpixel((left + 152, 212)), color)
 
     def test_solver_preferences(self):
         from app.qqbot.processor import Processor as Solver

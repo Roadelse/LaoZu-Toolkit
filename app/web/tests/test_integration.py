@@ -37,6 +37,21 @@ def running_workbench(directory):
 
 
 class WorkbenchIntegrationTest(unittest.TestCase):
+    def test_disciple_archive(self):
+        original = (SCREENSHOTS / "example").glob("*.jpg")
+        content = next(original).read_bytes()
+        with TemporaryDirectory() as directory, running_workbench(directory) as (_, base):
+            target = Path(directory) / "houtian"
+            with patch("app.web.server.DISCIPLE_DIR", target):
+                with urlopen(base + "/acoppo/", timeout=5) as page:
+                    self.assertIn(b'data-archive="/api/acoppo/disciple"', page.read())
+                for saved in (True, False):
+                    request = Request(base + "/api/acoppo/disciple", data=content,
+                                      headers={"Content-Type": "application/octet-stream"})
+                    with urlopen(request, timeout=5) as response:
+                        self.assertEqual(json.load(response)["saved"], saved)
+                self.assertEqual([path.read_bytes() for path in target.iterdir()], [content])
+
     def test_qq_result_can_be_displayed_and_reoptimized_without_recognition(self):
         original = (SCREENSHOTS / "20260914c.jpg").read_bytes()
         job_id = "a" * 32

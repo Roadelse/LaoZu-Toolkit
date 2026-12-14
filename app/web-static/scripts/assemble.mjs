@@ -16,6 +16,7 @@ const backpackSource = join(host, "../backpack-static/src");
 const acoppo = join(host, "../acoppo-static");
 const localBadges = join(acoppo, "img", "badges");
 const dist = join(host, "dist");
+const androidDemo = "material/android-app-demo.mp4";
 const marker = "<!-- site-navigation -->";
 const cached = process.argv.includes("--if-changed");
 const stamp = ".assembly.json";
@@ -42,7 +43,7 @@ async function files(directory, include = () => true) {
 
 async function fingerprint(sources) {
   const inputs = [
-    fileURLToPath(import.meta.url),
+    fileURLToPath(import.meta.url), join(repo, androidDemo),
     ...["../tool-nav.css", "../acoppo_assets.py", "../../assets/catalog.json",
       "../../assets/images.zip", "../../assets/icon-laozu-toolbox.png", "../../component/common/asset_images.py"].map(path => join(host, path)),
     ...await files(backpack),
@@ -93,6 +94,7 @@ try {
     path === backpackSource || ["optimizer", "recognition"].includes(basename(path)) || /\.(html|css|js)$/.test(path)});
 
   await cp(join(repo, "assets/icon-laozu-toolbox.png"), join(site, "img/icon-laozu-toolbox.png"));
+  await cp(join(repo, androidDemo), join(site, androidDemo));
   const acoppoTarget = join(site, "acoppo");
   for (const source of sources) {
     await cp(source, join(acoppoTarget, basename(source)), {recursive: true, filter: includeAcoppo});

@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+.idea/
+local.properties
+build/
+*.apk
+*.apk.sha256
+*.apk.idsig

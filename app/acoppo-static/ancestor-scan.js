@@ -314,10 +314,19 @@ function scrollShift(previous, current, rows, previousRows) {
   const columns = [69, 78, 87, 97, 106, 148, 161, 173, 186, 239, 254, 268, 279];
   const xOffsets = [...columns, ...columns.map(x => x + 288)].map(x => x * 4 + 1);
   const shifts = new Set();
+  // 快速滚动时可能只读到刚进入视野的一行。用另一帧的行距补充相邻
+  // 行的位移候选，仍须在下方通过整片列表的像素误差和唯一性检查。
+  const reference = rows.length === 1 ? previousRows : previousRows.length === 1 ? rows : [];
+  const pitch = reference.length > 1 ? Math.round((reference.at(-1).top - reference[0].top) /
+    (reference.length - 1)) : 0;
+  const radius = pitch ? 8 : 4;
+  const neighbors = pitch ? [-pitch, 0, pitch] : [0];
   for (const row of rows) {
     for (const earlier of previousRows) {
       const delta = earlier.top - row.top;
-      for (let adjust = -4; adjust <= 4; adjust++) shifts.add(delta + adjust);
+      for (const offset of neighbors) {
+        for (let adjust = -radius; adjust <= radius; adjust++) shifts.add(delta + offset + adjust);
+      }
     }
   }
   const matches = [];
@@ -451,7 +460,7 @@ export class AncestorScan {
     this.profile.alignMs += performance.now() - started;
     if (!rows.length) return this.previous.length > 0;
     const stopped = this.moving && shift !== null && Math.abs(shift) <= 1;
-    const checkAgain = stopped || (shift === null && this.previous.length > 0);
+    const checkAgain = rows.length === 1 || stopped || (shift === null && this.previous.length > 0);
     this.moving = shift !== null && Math.abs(shift) > 1;
     this.previousFrame = frame;
     if (shift === null) {
@@ -469,7 +478,7 @@ export class AncestorScan {
       const position = row.top + this.offset;
       let stored = segment.find(candidate => Math.abs(candidate.position - position) <= 18);
       if (!stored) {
-        stored = {position, cards: [0, 1].map(() => ({elementVotes: new Map(),
+        stored = {position, time, cards: [0, 1].map(() => ({elementVotes: new Map(),
           slotVotes: [0, 1, 2, 3].map(() => new Map()), reserve: [[], [], [], []],
           slotSamples: [[], [], [], []], portrait: null, portraitQuality: 0, nicknames: [], time}))};
         segment.push(stored);
@@ -571,7 +580,7 @@ export class AncestorScan {
   // 两段重叠处须有至少两行词条一致，并用多张头像确认卡片身份。
   joinSegments() {
     const joined = [];
-    let gaps = 0;
+    const gapTimes = [];
     const portraitMatches = (left, right) => {
       let matchingPortraits = 0;
       for (const [column, card] of left.cards.entries()) {
@@ -602,7 +611,7 @@ export class AncestorScan {
         if (matches.every(Boolean) && matches.reduce((sum, count) => sum + count, 0) >= 3) offsets.push(offset);
       }
       if (offsets.length !== 1) {
-        gaps++;
+        gapTimes.push(segment[0].time);
         joined.push(rows);
         continue;
       }
@@ -626,11 +635,11 @@ export class AncestorScan {
         ...rows.slice(previous.length - offset),
       ];
     }
-    return {joined, gaps};
+    return {joined, gapTimes};
   }
 
   result() {
-    const {joined, gaps} = this.joinSegments();
+    const {joined, gapTimes} = this.joinSegments();
     const cards = joined.flat().flatMap(row => row.cards);
     const reviews = [];
     const ancestors = cards.map((card, index) => ({
@@ -648,6 +657,36 @@ export class AncestorScan {
       portrait: card.portrait, nicknamePixels: card.nicknames[0]?.pixels,
       alternateNickname: card.nicknames[1]?.pixels, time: card.time,
     }));
-    return {ancestors, gaps, reviews};
+    return {ancestors, gaps: gapTimes.length, gapTimes, reviews};
+  }
+}
+
+// 弟子详情页以 887 × 1920 为基准，按屏宽缩放顶部面板。
+export async function readDisciple(file, templates) {
+  const image = await createImageBitmap(file);
+  try {
+    if (image.height < image.width) return null;
+    const panel = canvas(887, 680);
+    const ctx = panel.getContext("2d", {willReadFrequently: true});
+    ctx.drawImage(image, 0, 0, 887, 887 * image.height / image.width);
+    const crop = (x, y, size, output) => {
+      const target = canvas(output, output);
+      target.getContext("2d").drawImage(panel, x, y, size, size, 0, 0, output, output);
+      return target;
+    };
+    const badge = crop(22, 295, 90, 42).getContext("2d").getImageData(0, 0, 42, 42).data;
+    const slots = [591, 634].flatMap(y => [503, 638].map(x => pixels(ctx, x - 53, y - 13, 106, 26)));
+    const [result] = createFrameRecognizer(templates)({
+      subjects: [{badge, slots}], scale: 1.47, width: 106, height: 26
+    }).observations;
+    if (!result.slots.some(slot => slot && slot.value !== "empty")) return null;
+    return {
+      element: result.element?.value ?? null,
+      slots: result.slots.map(slot => slot?.value ?? null),
+      portrait: crop(107, 279, 174, 88).toDataURL("image/jpeg", .92),
+      pixels: ctx.getImageData(140, 623, 184, 36)
+    };
+  } finally {
+    image.close();
   }
 }

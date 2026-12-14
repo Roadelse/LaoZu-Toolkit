@@ -299,9 +299,27 @@ function select(proposals, selected) {
 export function identifyOutside(image, width, height, location, inside, catalog, resources, getArt, readAwakening) {
   const board = location.board;
   if (!board) return {status: "not_run", equipment: [], reasons: ["NO_BOARD_GEOMETRY"]};
+  const args = [image, width, height, location, inside, catalog, resources, getArt, readAwakening];
+  // 若截图布局异常、未找到装备或仍有未解释的底板/角标，用原范围复查。
+  if (Math.abs((height / 2 - board.bounds.top) / board.pitch_y - 0.30) > 0.10) {
+    return identifyRegion(...args, true);
+  }
+  const start = performance.now();
+  const result = identifyRegion(...args, false);
+  if (result.equipment.length && result.status === "ok") return result;
+  const retry = Math.round((performance.now() - start) * 100) / 100;
+  const full = identifyRegion(...args, true);
+  full.profile_ms = {retry, ...full.profile_ms};
+  return full;
+}
+
+function identifyRegion(image, width, height, location, inside, catalog, resources, getArt, readAwakening, full) {
+  const board = location.board;
   const start = performance.now();
   const {backgrounds, kernels} = resources;
-  const {top, bottom, anchors, truncated, offsets} = scanOutside(image, width, height, location, inside, resources);
+  // 同帧校核复用角标位置与偏移，字段、格形和觉醒仍从原图独立复读。
+  const scan = scanOutside(image, width, height, location, inside, resources, full);
+  const {top, bottom, anchors, truncated, offsets} = scan;
   const anchored = performance.now();
   const sample = tileSampler(image, width, resources, offsets);
   const projected = anchors.flatMap((marker) => [...project(marker, board, width, top, bottom, catalog, sample)]);
@@ -336,11 +354,13 @@ export function identifyOutside(image, width, height, location, inside, catalog,
   if (bases.length) reasons.push("UNEXPLAINED_OUTSIDE_BASE");
   if (truncated) reasons.push("OUTSIDE_ANCHOR_SEARCH_TRUNCATED");
   const ms = (time) => Math.round(time * 100) / 100;
-  return {status: reasons.length ? "partial" : "ok", equipment, reasons,
+  return {status: reasons.length ? "partial" : "ok", equipment, reasons, scan,
     search_bounds: {left: 0, top, right: width, bottom}, anchor_count: anchors.length,
     candidate_count: candidateCount, projected_count: projected.length,
     unexplained_anchors: unexplained, unexplained_bases: bases,
-    profile_ms: {anchors: ms(anchored - start), projection: ms(projectedAt - anchored), matching: ms(matched - projectedAt),
+    profile_ms: {[full ? "fullSearch" : "bandSearch"]: ms(scan.searchMs), calibration: ms(scan.calibrationMs),
+      refinement: ms(anchored - start - scan.searchMs - scan.calibrationMs),
+      projection: ms(projectedAt - anchored), matching: ms(matched - projectedAt),
       recovery: ms(recoveredAt - matched), finalization: ms(performance.now() - recoveredAt)}};
 }
 
@@ -388,9 +408,8 @@ function verifyProjection(item, scan, board, sample, image, width, catalog, reso
   return false;
 }
 
-export function unverifiedOutside(items, image, width, height, location, inside, catalog, resources, getArt, readAwakening) {
+export function unverifiedOutside(items, image, width, location, scan, catalog, resources, getArt, readAwakening) {
   if (!items.length) return [];
-  const scan = scanOutside(image, width, height, location, inside, resources);
   const sample = tileSampler(image, width, resources, scan.offsets);
   return items.filter((item) => !verifyProjection(item, scan, location.board, sample, image, width, catalog, resources,
     getArt, readAwakening)).map((item) => item.instance_id);

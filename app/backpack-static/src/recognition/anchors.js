@@ -58,35 +58,24 @@ function measureWindows(rgb, elementPixels, width, height) {
   return {energy, elementEnergy, integral};
 }
 
-// 两个一维滑动最大值等价于方形膨胀，保留原始双精度得分。
-function stampMax(input, output, length, count, step, interval, radius) {
-  const queue = new Int32Array(length);
-  for (let i = 0; i < count; i++) {
-    const start = i * interval;
-    let head = 0;
-    let tail = 0;
-    let next = 0;
-    for (let x = 0; x < length; x++) {
-      while (head < tail && queue[head] < x - radius) head++;
-      while (next < length && next <= x + radius) {
-        const value = input[start + next * step];
-        while (head < tail && input[start + queue[tail - 1] * step] <= value) tail--;
-        queue[tail++] = next++;
-      }
-      output[start + x * step] = input[start + queue[head] * step];
-    }
-  }
-}
-
+// 只有过阈值的点才可能入选，直接检查这些点的 15×15 邻域，避免整图膨胀。
 function peaks(response, width, height, threshold) {
-  const first = new Float64Array(response.length);
-  const maxima = new Float64Array(response.length);
-  stampMax(response, first, width, height, 1, width, 7);
-  stampMax(first, maxima, height, width, width, 1, 7);
   const selected = new Uint8Array(response.length);
-  for (let i = 0; i < selected.length; i++) {
-    selected[i] = response[i] >= threshold && response[i] >= maxima[i] - 1e-7;
+  let any = false;
+  next: for (let i = 0; i < response.length; i++) {
+    if (response[i] < threshold) continue;
+    const x = i % width, y = Math.floor(i / width);
+    const left = Math.max(0, x - 7), right = Math.min(width - 1, x + 7);
+    const bottom = Math.min(height - 1, y + 7);
+    for (let r = Math.max(0, y - 7); r <= bottom; r++) {
+      for (let j = r * width + left; j <= r * width + right; j++) {
+        if (response[i] < response[j] - 1e-7) continue next;
+      }
+    }
+    selected[i] = 1;
+    any = true;
   }
+  if (!any) return [];
   const found = [];
   visitComponents(selected, width, height, (points) => {
     let best = points[0];
@@ -159,7 +148,26 @@ export function elementDetail(image, imageWidth, rectangle, detail, kernels) {
   });
 }
 
-export function findAnchors(image, width, top, bottom, board, templates, backgrounds, digits, kernels) {
+// 盘外装备按包围盒居中。685 件样本中线距棋盘上沿约 4.27 个格距。
+// 首格属性、末格共鸣分居两侧，每增加一格高度，角标外移半格。
+// 模板本身宽高约 12～15 像素，加上下各 5 像素余量后相邻行几乎相接，
+// 合并为每种角标一条搜索带，避免多次调用 WASM，也保留行间候选。
+function centeredResponses(kernels, coarse, width, height, factor, top, templates, board) {
+  const pitch = board.pitch_y * factor;
+  const center = (board.bounds.top - top) * factor - 4.27 * pitch;
+  const proposals = [];
+  for (const element of [true, false]) {
+    const first = Math.max(0, Math.floor(center + (element ? -2 : 0) * pitch - 5));
+    const end = Math.min(height, Math.ceil(center + (element ? 0 : 2) * pitch + 5));
+    if (first >= end) continue;
+    const strip = coarse.subarray(first * width * 3, end * width * 3);
+    proposals.push(...responses(kernels, strip, width, end - first, factor, top + first / factor,
+      templates.filter(({label}) => (label !== null) === element)));
+  }
+  return proposals.sort((a, b) => b.score - a.score);
+}
+
+export function findAnchors(image, width, top, bottom, board, templates, backgrounds, digits, kernels, full = false) {
   if (bottom <= top) return [[], false];
   const {cell_width: cellWidth, cell_height: cellHeight} = board;
   const factor = COARSE_CELL / cellWidth;
@@ -167,7 +175,8 @@ export function findAnchors(image, width, top, bottom, board, templates, backgro
   const coarseHeight = roundEven((bottom - top) * factor);
   const source = image.subarray(top * width * 3, bottom * width * 3);
   const coarse = kernels.resize(source, width, bottom - top, coarseWidth, coarseHeight, 3, "area", factor);
-  const proposals = responses(kernels, coarse, coarseWidth, coarseHeight, factor, top, templates.templates);
+  const search = full ? responses : centeredResponses;
+  const proposals = search(kernels, coarse, coarseWidth, coarseHeight, factor, top, templates.templates, board);
   const anchors = [];
   for (const proposal of proposals) {
     const [left, y, right, end] = proposal.bounds;

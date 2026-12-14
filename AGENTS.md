@@ -6,12 +6,15 @@
 - `app/backpack/` 与 `app/qqbot/` 直接调用核心模块，`app/web/` 负责组合和事件同步。独立 Bot 和工作台共用账号、队列和进程锁。QQ 偏好按会话和发送者保存在 `.local/qqbot/web-jobs.sqlite3`，图片入队时保存配置快照。网页通过 `app/web/feed.py` 的任务事件同步快照。配置测试使用临时目录和模拟凭据。
 - 服务版背包在 `app/backpack/static/`，静态版在 `app/backpack-static/src/`，修改共用界面时核对两端。两站共用 `app/acoppo-static/` 的机缘页和 `tool-shell.css`。
 - `bash app/web-static/start.sh` 启动时检查背包构建输入，按需重建并组装发布目录。页面源码修改后重启预览，避免直接修改 `dist/`。静态背包有独立的 JS/WASM 实现。修改识别、评分或优化逻辑时检查两端差异，重建后再测。机缘页录屏依赖由 `vendor-build/` 生成。
+- `app/android/` 是 Android 11+ 背包助手。`HelperService.kt` 管理窗口、截图和手势，`app/src/main/assets/` 下的 `planner.mjs` 规划动作，`verify.mjs` 复核落位。Gradle 从 `app/backpack-static/src/` 打包 JS，从 `dist/` 读取 WASM、加载器和数据。修改静态背包识别逻辑时同时检查 Android。
+- 前辈清单的录屏导入会重建清单，截图按姓名和机缘追加。仅 `app/web/` 向页面注入截图归档地址。样本和录屏在 `Screenshot/houtian/`，静态站只在浏览器内处理。
 
 ## 容易引入回归的地方
 
 - 棋盘只有不可用、可用未部署、已部署三态。风险单独记录。只有仍有不可用格时才走快速装入。优化和渲染必须使用同一份可用格集合。
 - 用原分辨率判断格缝和觉醒火苗。光效会飘入空格，结合漩涡纹理判断。可觉醒提示覆盖的格子必须能确认是空格或锁格，否则中止并报告行列。
 - 属性角标同时看字形与颜色。候选分差小就结合整件占格、品阶和共鸣继续排序，保留最低可信度检查。盘外沿用盘内格尺寸和角标偏移。盘内外仅同字段红装允许用单格原画消歧。
+- Android 复核按装备、觉醒和占格核对，不能假定上方位置不变。扩格方案只预览。锁屏、窗口切换或显示配置变化后废弃旧方案，禁止沿用旧坐标。
 - 优化超时只返回当前最佳解。只有完成最优性证明才能标为最优。
 - 录屏追踪与裁片择优分开处理。跳过静止帧时保留周期复查，跨段去重需多行词条和头像共同确认。同名卡片可属于不同前辈。检查解码回退、局部复制和 OCR 复核，累计线程耗时会重叠。
 - QQ 有锁格时按 `/ae` 设置扩格预算，无锁格时按 `/br` 选择快速或最优共鸣。两版网页的最优模式默认优先满格。
@@ -27,10 +30,14 @@ python -m component batch --input-dir Screenshot/example --output-dir component/
 python -m unittest discover -s component/tests
 ```
 
-静态背包的识别、计分对照和浏览器测试见 `app/backpack-static/tests/`。机缘回归需要 Playwright 和对应本地录屏。默认样本为 66 位前辈，`--1213` 使用 `.local/后天机缘继承列表-1213.mp4`，核对 80 位前辈、320 个槽位和跨帧去重。
+静态背包的识别、计分对照和浏览器测试见 `app/backpack-static/tests/`。机缘回归需要 Playwright 和对应本地录屏。默认样本为 66 位前辈，`--1213` 使用 `Screenshot/houtian/后天机缘继承列表-1213.mp4`，核对 80 位前辈、320 个槽位和跨帧去重。
 
 ```bash
+node --test app/android/tests/planner.test.mjs
 node app/acoppo-static/tests/ancestor-video.cjs
 node app/acoppo-static/tests/ancestor-video.cjs --1213
+node app/acoppo-static/tests/ancestor-video.cjs --screenshots
 python -m unittest app.qqbot.tests.test_qqbot app.web.tests.test_integration app.backpack.tests.test_board_modes
 ```
+
+Android 构建、回放及签名见 `app/android/README.md`。构建后运行 `python app/android/tests/replay.py` 对照示例，追加 `--video` 验证摆放录屏。勿提交明文签名库、密码或本地 APK。

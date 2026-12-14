@@ -9,7 +9,7 @@
 //   - 2026-12-07  解析录屏时识别昵称，仅将未识别的原图裁片写入结果。
 //   - 2026-12-07  高分辨率录屏保留更清晰的词条像素。
 //   - 2026-12-07  支持原生视频解码与 HEVC 兼容路径。
-import {AncestorScan, createFrameRecognizer, FRAME_WIDTH} from "./ancestor-scan.js?v=20261213-frame-quality";
+import {AncestorScan, createFrameRecognizer, FRAME_WIDTH} from "./ancestor-scan.js?v=20261214-scroll";
 
 const SAMPLE_INTERVAL = 1 / 12.5;
 const FRAME_WORKERS = 4;
@@ -256,7 +256,7 @@ async function readVideoFrames(file, useFrame, restart, onProgress, signal) {
   throw decodeError ?? new Error("这段录屏的视频编码无法解码。请试用 H.264 MP4 录屏。");
 }
 
-function recognizeNicknameBatch(items, signal, onProgress) {
+export function recognizeNicknameBatch(items, signal, onProgress) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const worker = new Worker(new URL("./ancestor-nickname-worker.js?v=20261213-frame-quality", import.meta.url), {type: "module"});
@@ -494,7 +494,7 @@ export async function scanAncestorVideo(file, templates, onProgress, signal, thr
     closeWorkers();
   }
   profile.framesMs = performance.now() - started;
-  const {ancestors: cards, gaps, reviews} = scanner.result();
+  const {ancestors: cards, gaps, gapTimes, reviews} = scanner.result();
   const items = cards.flatMap(({nicknamePixels, alternateNickname}, index) =>
     nicknamePixels ? [{index, pixels: nicknamePixels, alternate: alternateNickname}] : []);
   const terms = new Map(templates.words.flat().map(({id, name}) => [id, name]));
@@ -538,5 +538,5 @@ export async function scanAncestorVideo(file, templates, onProgress, signal, thr
   // 匹配累加各 Worker 的用时，取帧和 OCR 使用实际经过的时间。
   const detail = {...profile, ...scanner.profile, termReviews: reviews.length, workers: workers.length};
   performance.measure("acoppo:ancestor-video", {start: started, detail});
-  return {ancestors, gaps, nicknameError, profile: detail};
+  return {ancestors, gaps, gapTimes, nicknameError, profile: detail};
 }

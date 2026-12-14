@@ -41,6 +41,8 @@ node app/web-static/scripts/assemble.mjs
 
 首次组装或单独启动机缘页时，准备脚本通过 npm 和 curl 拉取固定版本的解码库与 OCR 文件，校验后生成 `app/acoppo-static/vendor/`。本地后续运行复用该目录。GitHub Actions 在组装站点时执行同一个脚本，发布产物包含浏览器所需的解码和识别文件。
 
+组装时会将 `material/android-app-demo.mp4` 复制到站点的同名路径。更新视频后重新组装，Pages 工作流会检查视频是否存在。APK 通过 GitHub Releases 单独发布。
+
 ## 单独预览
 
 | 应用 | 命令 | 本地入口 |

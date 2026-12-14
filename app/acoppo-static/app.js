@@ -639,7 +639,7 @@ $("settings-open").onclick = () => settings.showModal();
 $("filter-help-open").onclick = () => filterHelp.showModal();
 $("ancestors-open").onclick = async () => {
   try {
-    const {mountAncestorDialog} = await import("./ancestor-dialog.js?v=20261213-pixels");
+    const {mountAncestorDialog} = await import("./ancestor-dialog.js?v=20261214-scroll");
     mountAncestorDialog(byId, {badgeImage, ancestorIdentity, ancestorSlots}, ancestorStore);
   } catch {
     $("ancestor-status").textContent = "请通过静态网站或本地 HTTP 地址打开页面，以加载录屏解析。";
