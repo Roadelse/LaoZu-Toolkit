@@ -31,11 +31,12 @@ from component.optimizer.solver import optimize
 from component.workflow.diagnostics import recognition_issue
 from component.optimizer.preview import BoardPreview
 from component.workflow.screenshot import ScreenshotArchiveError, ScreenshotDecodeError, analyze_screenshot
-from component.common.screenshot_archive import EXAMPLE_SCREENSHOTS_DIR, SCREENSHOTS, get_archive
+from component.common import REPOSITORY
+from component.common.screenshot_archive import EXAMPLE_SCREENSHOTS_DIR, get_archive
 
 
 STATIC = Path(__file__).with_name("static")
-EXAMPLE = SCREENSHOTS / EXAMPLE_SCREENSHOTS_DIR / "20260917a.jpg"
+EXAMPLE = REPOSITORY / "Screenshot" / EXAMPLE_SCREENSHOTS_DIR / "20260917a.jpg"
 MAX_UPLOAD = 24 * 1024 * 1024
 STATIC_ROUTES = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/app.css": ("app.css", "text/css; charset=utf-8"),

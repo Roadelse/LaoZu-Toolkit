@@ -21,9 +21,44 @@ const marker = "<!-- site-navigation -->";
 const cached = process.argv.includes("--if-changed");
 const stamp = ".assembly.json";
 const prepare = join(acoppo, "vendor-build/prepare.mjs");
-const python = process.env.LAOZU_PYTHON || "python3";
+const python = process.env.LAOZU_PYTHON || (process.platform === "win32" ? "python" : "python3");
 const includeAcoppo = path => !basename(path).startsWith(".")
   && path !== join(acoppo, "img/icon-laozu-toolbox.png") && path !== localBadges && !/^citiaodi_.*\.png$/.test(basename(path));
+
+// 两种启动脚本共用这份检查。页面源码由组装步骤直接复制。
+async function needsBackpackBuild() {
+  const app = join(backpack, "..");
+  const outputs = ["data/catalog.bin", "data/board.zip", "data/cells.zip", "data/equipment.json",
+    "data/icons.json", "data/images", "data/thumbs", "bitboard.mjs", "bitboard.wasm",
+    "image-kernels.mjs", "image-kernels.wasm", "opencv-LICENSE.txt"];
+  const inputs = ["assets/catalog.json", "assets/images.zip", "component/common/catalog.py",
+    "component/common/asset_images.py", "component/common/equipment_groups.py", "component/common/evidence.py",
+    "component/board_recognition/awakening_notice_glyphs.json", "component/optimizer/bitboard.cpp"]
+    .map(name => join(repo, name));
+  inputs.push(join(app, "requirements-build.txt"));
+  for (const [dir, suffix] of [["src", ".cpp"], ["scripts", ".py"]]) {
+    for (const name of await readdir(join(app, dir))) {
+      if (name.endsWith(suffix)) inputs.push(join(app, dir, name));
+    }
+  }
+  try {
+    const [catalog] = await Promise.all(outputs.map(name => stat(join(backpack, name), {bigint: true})));
+    const sources = await Promise.all(inputs.map(path => stat(path, {bigint: true})));
+    return sources.some(file => file.mtimeNs > catalog.mtimeNs);
+  } catch (error) {
+    if (error.code === "ENOENT") return true;
+    throw error;
+  }
+}
+
+if (process.argv.includes("--ensure-backpack") && await needsBackpackBuild()) {
+  const options = {cwd: repo, stdio: "inherit"};
+  if (process.platform === "win32") {
+    execFileSync(python, ["-X", "utf8", "app/backpack-static/scripts/build.py"], options);
+  } else {
+    execFileSync("bash", ["app/backpack-static/start.sh", "--build-only"], options);
+  }
+}
 
 async function acoppoSources() {
   return (await readdir(acoppo))

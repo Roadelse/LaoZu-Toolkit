@@ -12,6 +12,7 @@ from PIL import Image
 
 from app.acoppo_assets import ACOPPO_IMAGE, acoppo_images
 from app.backpack.server import ApiError, Handler as BackpackHandler, MAX_UPLOAD, STATIC
+from component.common.screenshot_archive import SCREENSHOTS
 
 from .feed import EVENTS_URL, IMAGE_PREFIX
 
@@ -19,7 +20,7 @@ from .feed import EVENTS_URL, IMAGE_PREFIX
 APP = Path(__file__).resolve().parents[1]
 ACOPPO = APP / "acoppo-static"
 DISCIPLE_ROUTE = "/api/acoppo/disciple"
-DISCIPLE_DIR = APP.parent / "Screenshot" / "houtian"
+DISCIPLE_DIR = SCREENSHOTS / "houtian"
 QQ_SETUP_ROUTE = "/api/qq/config"
 QQ_IMAGE_ROUTE = re.compile(re.escape(IMAGE_PREFIX) + r"([a-f0-9]{32})")
 HTML = "text/html; charset=utf-8"

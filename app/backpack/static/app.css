@@ -337,6 +337,18 @@ dialog::backdrop { background: #172d2a77; }
 dialog li { margin-block: 8px; line-height: 1.6; }
 dialog ol { padding-left: 20px; }
 dialog form { display: flex; justify-content: flex-end; }
+#qq-setup-dialog { width: min(100% - 28px, 420px); padding: clamp(16px, 5vw, 24px); }
+#qq-setup-hint { margin: 6px 0 20px; line-height: 1.55; color: var(--muted); }
+#qq-setup-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+#qq-setup-form label { display: grid; gap: 7px; font-weight: 600; }
+#qq-setup-form input {
+  width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #bdcdc2; border-radius: 7px;
+  background: #fff; color: var(--ink); font-weight: 400; line-height: 1.4;
+}
+#qq-setup-form input:focus { border-color: var(--accent); outline: 3px solid var(--accent-soft); outline-offset: 0; }
+#qq-setup-error { color: #a33327; overflow-wrap: anywhere; line-height: 1.5; }
+#qq-setup-error:empty { display: none; }
+.qq-setup-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .equipment-field { display: grid; gap: 6px; min-width: 0; color: var(--muted); }
 .equipment-field input {
   min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 8px;

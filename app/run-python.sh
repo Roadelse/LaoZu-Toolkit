@@ -3,6 +3,9 @@
 set -euo pipefail
 
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ "${LAOZU_ENV_LOADED:-}" != linux && "$OSTYPE" == linux* && -d "$repo_dir/.local/environment/linux" ]]; then
+    exec bash "$repo_dir/app/with-env.sh" bash "$0" "$@"
+fi
 module="$1"
 shift
 requirements=("$repo_dir/component/requirements.txt")
@@ -67,5 +70,5 @@ if command -v uv >/dev/null 2>&1; then
         python -E -s -m "$module" "$@"
 fi
 
-printf '请安装 uv 以自动准备 Python 3.13，或通过 LAOZU_PYTHON 指定已安装项目依赖的解释器。\n' >&2
+printf '请安装 uv 以自动准备 Python 3.13，或在仓库根目录运行 python3 new_machine.py，在输出的 YAML 中设置 python。\n' >&2
 exit 1

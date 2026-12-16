@@ -1,0 +1,10 @@
+build==1.6.1
+meson-python==0.22.1
+Cython==3.3.2
+ninja==1.13.2
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+pystray==0.19.5
+Pillow==12.3.0
+PyYAML==6.0.3
+-r ../qqbot/requirements.txt

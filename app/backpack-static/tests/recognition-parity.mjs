@@ -1,6 +1,6 @@
 // 按原生识别基准校对发布产物中的实际 Worker。2026-12-02
 import assert from "node:assert/strict";
-import {createReadStream, readFileSync} from "node:fs";
+import {createReadStream, fstatSync, readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {createServer} from "node:http";
 import {once} from "node:events";
@@ -23,8 +23,10 @@ const server = createServer((request, response) => {
   if (!path.startsWith(join(root, sep))) return response.writeHead(404).end();
   const input = createReadStream(path);
   input.on("error", () => response.writeHead(404).end());
-  input.once("open", () => {
-    response.writeHead(200, {"Content-Type": types[extname(path)] || "application/octet-stream"});
+  input.once("open", fd => {
+    // 与 web-static 预览服务器一致，明确告知浏览器素材包的字节数。
+    response.writeHead(200, {"content-type": types[extname(path)] || "application/octet-stream",
+      "content-length": fstatSync(fd).size});
     input.pipe(response);
   });
 });

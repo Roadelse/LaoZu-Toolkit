@@ -16,6 +16,8 @@ from time import perf_counter
 from types import SimpleNamespace
 import asyncio
 import json
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -23,6 +25,7 @@ from PIL import Image
 
 from app.qqbot.jobs import CAPACITY, Jobs
 from app.qqbot.render import render_reply
+from app.qqbot.service import try_lock_bot
 from component.optimizer.rendering import chinese_font
 
 
@@ -34,6 +37,19 @@ def png(size, color):
 
 ORIGINAL = png((40, 40), (250, 20, 10))
 LAYOUT = png((25, 20), (10, 60, 110))
+
+
+class BotLockTest(unittest.TestCase):
+    def test_other_process_can_take_over_only_after_close(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "bot.lock"
+            command = [sys.executable, "-c",
+                       "import sys; from app.qqbot.service import try_lock_bot; "
+                       "print(try_lock_bot(open(sys.argv[1], 'a+b')))", str(path)]
+            with path.open("a+b") as owner:
+                self.assertTrue(try_lock_bot(owner))
+                self.assertEqual(subprocess.check_output(command, timeout=10).strip(), b"False")
+            self.assertEqual(subprocess.check_output(command, timeout=10).strip(), b"True")
 
 
 def message(msg_id, *, group=False, count=1):

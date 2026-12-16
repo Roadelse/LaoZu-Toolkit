@@ -53,16 +53,23 @@ async function prepare() {
 
   console.log("正在准备机缘录屏的解码与昵称识别依赖…");
   const work = await mkdtemp(join(source, "../.local-vendor-"));
+  let esbuild;
   try {
     await Promise.all(buildInputs.map(name => copyFile(join(source, name), join(work, name))));
-    execFileSync("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], {cwd: work, stdio: "inherit"});
+    const npmArgs = ["ci", "--ignore-scripts", "--no-audit", "--no-fund"];
+    // Windows 的 npm.cmd 需要由命令解释器启动。
+    if (process.platform === "win32") {
+      execFileSync("cmd.exe", ["/d", "/c", "npm.cmd", ...npmArgs], {cwd: work, stdio: "inherit"});
+    } else {
+      execFileSync("npm", npmArgs, {cwd: work, stdio: "inherit"});
+    }
     const require = createRequire(join(work, "package.json"));
-    const {build} = require("esbuild");
+    esbuild = require("esbuild");
     const {parse} = require("yaml");
     const modules = join(work, "node_modules");
 
     const [bundle, weights, config, ortLicense, ortNotices, paddleLicense] = await Promise.all([
-      build({
+      esbuild.build({
         absWorkingDir: work, entryPoints: ["decoder-entry.js"], bundle: true,
         platform: "browser", format: "esm", minify: true, legalComments: "inline", write: false,
       }),
@@ -114,7 +121,9 @@ async function prepare() {
     await writeFile(completed, JSON.stringify({id, files: sizes}));
     await rename(completed, stamp);
   } finally {
-    await rm(work, {recursive: true, force: true});
+    // Windows 下先释放 esbuild.exe，再清理临时安装目录。
+    await esbuild?.stop();
+    await rm(work, {recursive: true, force: true, maxRetries: 5});
   }
 }
 

@@ -4,7 +4,9 @@
 
 ## 本地预览
 
-已有构建产物时，可用 Python 3 预览。从仓库根目录运行以下命令，在浏览器打开 `http://127.0.0.1:8784`。
+Windows 使用 `app\backpack-static\start.bat` 预览。追加 `--build` 时先用本机 Emscripten 编译 WASM，再预览。`--build-only` 仅执行构建。
+
+已有构建产物时，可用 Python 3 预览。Linux 和 WSL 从仓库根目录运行以下命令，在浏览器打开 `http://127.0.0.1:8784`。
 
 ```bash
 bash app/backpack-static/start.sh
@@ -18,7 +20,9 @@ bash app/backpack-static/start.sh --build 8784
 
 ## 构建与静态托管
 
-离线构建需要 Python 3.12 或更新版本、`requirements-build.txt` 中的构建依赖、CMake、Ninja 和 Emscripten C++20 工具链，实测使用 Emscripten 4.0.15。Python 用于打包素材及选取红装判别格。先按 Emscripten 的安装说明安装 SDK，并在构建终端加载 `emsdk_env.sh`。已有工具链也可以通过 `EMCC` 或 `--emcc` 指定 `em++`。构建读取 `assets/catalog.json` 和 `assets/images.zip`，缺少本地图片时会自动解包。可通过 `--catalog` 指定其他清单。
+离线构建需要 Python 3.12 或更新版本、`requirements-build.txt` 中的构建依赖、CMake、Ninja 和 Emscripten C++20 工具链，实测使用 Emscripten 4.0.15。Python 用于打包素材及选取红装判别格。先按 Emscripten 的安装说明安装 SDK，在 Windows 命令提示符中加载 `emsdk_env.bat`，Linux / WSL 使用 `emsdk_env.sh`。已有工具链也可以通过 `EMCC` 或 `--emcc` 指定 `em++`。构建读取 `assets/catalog.json` 和 `assets/images.zip`，缺少本地图片时会自动解包。可通过 `--catalog` 指定其他清单。
+
+Windows 也可运行 `python new_machine.py`，在生成的配置中将 `emcc` 指向 `upstream/emscripten/em++.bat`，`em_config` 指向 SDK 根目录下的 `.emscripten` 文件。若未加入 PATH，将 CMake 和 Ninja 所在目录填入 `tool_path`。使用 `app\backpack-static\start.bat --build-only` 验证。Windows 和 Linux 分开缓存 OpenCV 的 CMake 构建目录，共用最终 `dist/`，请避免两边同时构建。
 
 [Emscripten 安装说明](https://emscripten.org/docs/getting_started/downloads.html)
 

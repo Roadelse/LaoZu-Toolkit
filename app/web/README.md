@@ -1,12 +1,14 @@
 # 老祖工具箱本地工作台
 
-准备好根目录 README 中说明的 APK 目录，然后从仓库根目录启动。
+Windows 按[首次配置说明](../../README.md#快速开始)准备环境，然后在仓库根目录运行 `app\web\start.bat`。可追加 `--no-qq` 关闭 QQ 联动。脚本会加载 MSVC x64 编译环境。
+
+Linux 和 WSL 在仓库根目录运行
 
 ```bash
 bash app/web/start.sh
 ```
 
-脚本会校验 Python 3.13、`component/requirements.txt` 和 `app/qqbot/requirements.txt` 中的固定依赖版本。已有可用环境时直接复用，包括项目 `.venv` 和 Micromamba 的 `laozu` 环境。需要新环境时，脚本调用 `uv` 自动准备解释器和依赖，首次下载需要网络。也可以用 `LAOZU_PYTHON=/path/to/python3.13` 指定已装好依赖的解释器。首次优化时使用本地 C++20 编译器生成可复用的求解器。
+Bash 脚本会校验 Python 3.13、`component/requirements.txt` 和 `app/qqbot/requirements.txt` 中的固定依赖版本。已有可用环境时直接复用，包括项目 `.venv` 和 Micromamba 的 `laozu` 环境。需要新环境时，脚本调用 `uv` 自动准备解释器和依赖，首次下载需要网络。也可以用 `LAOZU_PYTHON=/path/to/python3.13` 指定已装好依赖的解释器。首次优化时使用本地 C++20 编译器生成可复用的求解器。
 
 工作台使用 Node.js 准备机缘录屏依赖。首次准备或依赖版本变化时，会通过 npm 和 curl 下载并校验文件，之后复用 `app/acoppo-static/vendor/`。
 
@@ -46,4 +48,4 @@ QQ 网关、队列和回图代码位于 `app/qqbot/`，直接调用 `component/`
 
 在本机打开 Web 页面，左栏会显示 QQ 原图，中、右栏依次显示识别结果、优化进度和摆放图。如果当前正在识别或手动优化，或者修改过装备清单，新图可通过「查看 QQ 截图」主动切换。网页上传、拖放和粘贴的截图仍需手动点「开始优化」。
 
-默认读取根目录下的 `.local/qq-bot.json`。`QQ_BOT_CONFIG` 指定的文件以及 `QQ_BOT_APP_ID` 和 `QQ_BOT_APP_SECRET` 环境变量优先。缺少可用配置时，本机背包页会显示「配置 QQ Bot」按钮。填写 AppID 和 AppSecret 后，应用将保存配置并启动连接。独立 Bot 与组合应用共用账号配置、进程锁和队列。加上 `--no-qq` 可只启动网页。
+源码工作台与独立 Bot 共用当前机器的 YAML、队列和进程锁。运行 `python new_machine.py` 查看路径。缺少凭据时，点击本机背包页的「配置 QQ Bot」，输入 AppID 和 AppSecret，保存后自动连接。启动时加上 `--no-qq` 可只用网页。旧版导入和环境变量覆盖见 [QQ 配置说明](../qqbot/README.md#账号与数据)。

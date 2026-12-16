@@ -10,6 +10,7 @@ CHANGELOG
 from functools import cache
 from hashlib import sha256
 from io import BytesIO
+import os
 from pathlib import Path
 from statistics import median
 from tempfile import NamedTemporaryFile
@@ -39,7 +40,7 @@ def chinese_font():
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         "/System/Library/Fonts/PingFang.ttc",
-        "C:/Windows/Fonts/msyh.ttc",
+        Path(os.environ.get("WINDIR", "")) / "Fonts/msyh.ttc",
     )
     return next((str(path) for path in candidates if Path(path).is_file()), None)
 

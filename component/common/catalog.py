@@ -10,6 +10,7 @@ from collections import defaultdict
 from functools import cache
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
@@ -19,6 +20,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from . import USER_DATA
 from .asset_images import read_asset_catalog
 from .equipment_groups import similar_red_groups
 
@@ -212,10 +214,15 @@ class Catalog:
             return {}
 
         # APK 导出文件名包含像素哈希。更换素材会同时改变清单和缓存路径。
-        cache_dir = self.path.parent / ".local"
+        cache_dir = USER_DATA / "cache" if USER_DATA else self.path.parent / ".local"
         target = cache_dir / f"art-v{ART_CACHE_VERSION}-t{TILE}-cv{cv2.__version__}-{self.sha256}.npy"
         try:
-            packed = np.lib.format.open_memmap(target, mode="r")
+            # Windows 上长期持有文件映射会阻止其他实例替换损坏的缓存。
+            if os.name == "nt":
+                with target.open("rb") as file:
+                    packed = np.lib.format.read_array(file, allow_pickle=False)
+            else:
+                packed = np.lib.format.open_memmap(target, mode="r")
             if packed.shape != (count,) or packed.dtype != ART_CELL_DTYPE:
                 packed = None
         except (OSError, ValueError, EOFError):
@@ -223,7 +230,7 @@ class Catalog:
 
         if packed is None:
             try:
-                cache_dir.mkdir(exist_ok=True)
+                cache_dir.mkdir(parents=True, exist_ok=True)
                 with NamedTemporaryFile(dir=cache_dir, delete=False) as file:
                     temporary = Path(file.name)
                     try:

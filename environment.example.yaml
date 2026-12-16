@@ -1,0 +1,28 @@
+# 在仓库根目录运行 python new_machine.py，编辑它打印的本机配置文件。
+# null 沿用默认行为，环境变量优先。示例以 Windows 为主，请按本机安装位置调整。
+# 相对路径从仓库根目录算。可使用 ~/ 代表用户目录。Windows 路径建议用 / 或单引号。
+
+# 通用开发环境
+python: null        # LAOZU_PYTHON | 文件 | .local/windows/venv/Scripts/python.exe
+cxx: null           # CXX | 文件 | 'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Tools\MSVC\14.51.36231\bin\HostX64\x64\cl.exe'
+tool_path: null     # LAOZU_TOOL_PATH | 目录列表 | ['C:\Program Files\nodejs', 'C:\Program Files\CMake\bin']
+chromium: null      # LAOZU_CHROMIUM | 文件 | 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+
+# Windows 开发与手动打包。默认自动查找 MSVC，手动指定 cl.exe 时还需初始化编译环境。
+vcvars: null        # LAOZU_VCVARS | 文件 | 'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat'
+pack_python: null   # LAOZU_PACK_PYTHON | 文件 | .local/windows/numpy/env/Scripts/python.exe
+opencv_src: null    # LAOZU_OPENCV_SRC | 目录 | .local/windows/opencv/src/opencv（包含 LICENSE 和 3rdparty）
+sevenzip: null      # LAOZU_SEVENZIP | 文件 | 'C:\Program Files\7-Zip\7z.exe'
+
+# 静态背包 WASM 编译。Linux 使用同一 SDK 目录结构下的 em++ 和 .emscripten。
+emcc: null          # EMCC | 文件 | .local/windows/emsdk-4.0.15/upstream/emscripten/em++.bat
+em_config: null     # EM_CONFIG | 文件 | .local/windows/emsdk-4.0.15/.emscripten
+
+# Android
+java_home: null     # JAVA_HOME | 目录 | 'D:\XAPP\Java\jdk-17.0.2'（包含 bin\java.exe）
+android_home: null  # ANDROID_HOME | 目录 | ~/AppData/Local/Android/Sdk（包含 platform-tools）
+
+# QQ Bot。只在本机副本填写，明文保存，勿分享。两个凭据都用引号包住。
+qq_bot_app_id: null      # QQ_BOT_APP_ID | 文本 | '123456789'
+qq_bot_app_secret: null  # QQ_BOT_APP_SECRET | 文本 | 从 QQ 开放平台获取
+qq_bot_data_dir: null    # QQ_BOT_DATA_DIR | 目录 | .local/qqbot（队列、偏好和进程锁）

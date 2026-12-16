@@ -15,7 +15,9 @@ from functools import cache
 from tempfile import NamedTemporaryFile
 from threading import Lock
 
-SCREENSHOTS = Path(__file__).resolve().parents[2] / "Screenshot"
+from . import REPOSITORY, USER_DATA
+
+SCREENSHOTS = (USER_DATA or REPOSITORY) / "Screenshot"
 ILLEGAL_SCREENSHOTS_DIR = "illegal"
 EXAMPLE_SCREENSHOTS_DIR = "example"
 IMAGE_EXTENSIONS = frozenset((".jpg", ".jpeg", ".png"))

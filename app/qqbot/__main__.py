@@ -12,7 +12,7 @@ from component.common.catalog import Catalog
 from component.optimizer.scoring import DEFAULT_CATALOG, read_json
 from component.common.screenshot_archive import get_archive
 
-from .config import Config
+from .config import Config, config_path
 from .processor import Processor
 
 
@@ -26,7 +26,7 @@ def main(argv=None):
         if config is None:
             if not sys.stdin.isatty():
                 parser.exit(1, "缺少可用的 QQ Bot 配置。请在终端启动以输入 AppID 和 AppSecret。\n")
-            print("请输入 QQ Bot 凭据，将保存到 .local/qq-bot.json。")
+            print(f"请输入 QQ Bot 凭据，将保存到 {config_path()}。")
             while config is None:
                 try:
                     config = Config.credentials(input("AppID: ").strip(), getpass("AppSecret: "))

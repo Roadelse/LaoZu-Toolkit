@@ -195,8 +195,16 @@ def build_catalog(target, catalog_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--catalog", default=DEFAULT_CATALOG, type=Path)
-    parser.add_argument("--emcc", default=os.environ.get("EMCC") or shutil.which("em++"))
+    driver = "em++.bat" if os.name == "nt" else "em++"
+    parser.add_argument("--emcc", default=os.environ.get("EMCC") or shutil.which(driver))
     args = parser.parse_args()
+    if os.name == "nt":
+        os.environ.setdefault("EMSDK_PYTHON", sys.executable)
+        if not args.emcc or not shutil.which(args.emcc):
+            parser.error("请加载 Windows emsdk_env.bat，或在本机 YAML 中设置 emcc 为 em++.bat 的路径。")
+        for tool in ("cmake.exe", "ninja.exe"):
+            if not shutil.which(tool):
+                parser.error(f"找不到 {tool}，请将它所在的目录加入本机 YAML 的 tool_path。")
     if not args.emcc:
         parser.error("请激活 Emscripten SDK，或使用 --emcc 指定 em++ 路径")
     target = APP / "dist"

@@ -8,8 +8,9 @@ CHANGELOG
 
 import asyncio
 from contextlib import closing
-import fcntl
+import errno
 import logging
+import os
 from threading import Event, Thread
 
 from .api import QQAPI
@@ -18,6 +19,26 @@ from .jobs import Jobs
 
 
 log = logging.getLogger("qqbot")
+
+
+def try_lock_bot(file):
+    """对已打开的锁文件非阻塞抢锁，关闭文件时释放。"""
+    if os.name == "nt":
+        import msvcrt
+        file.seek(0)
+        try:
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError as error:
+            if error.errno != errno.EACCES:
+                raise
+            return False
+    else:
+        import fcntl
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+    return True
 
 
 class Service:
@@ -55,13 +76,12 @@ class Service:
                 return
             path = self.config.lock_path
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            with path.open("a") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with path.open("a+b") as lock:
+                if not try_lock_bot(lock):
+                    self.status("disconnected")
+                    log.warning("QQ Bot 进程已在运行")
+                    return 1
                 asyncio.run(self.run_tasks())
-        except BlockingIOError:
-            self.status("disconnected")
-            log.warning("QQ Bot 进程已在运行")
-            return 1
         except Exception as error:
             self.status("disconnected")
             log.warning("QQ Bot 后台退出（%s）", type(error).__name__)

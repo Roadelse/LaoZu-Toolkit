@@ -4,7 +4,9 @@
 
 ## 本地预览
 
-在仓库根目录运行以下命令，浏览器打开 `http://127.0.0.1:8782/`。首页是背包优化，`/acoppo/` 是前辈机缘。
+Windows 运行 `app\web-static\start.bat`。如需重建背包，脚本使用[Windows 本机的 Emscripten](../backpack-static/README.md#构建与静态托管)。已有最新产物时直接用 Windows 环境组装和预览。
+
+Linux 和 WSL 在仓库根目录运行以下命令。浏览器打开 `http://127.0.0.1:8782/`。首页是背包优化，`/acoppo/` 是前辈机缘。
 
 ```bash
 bash app/web-static/start.sh

@@ -2,6 +2,24 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 分类记录用户可见的变化。版本号采用日期格式 `vYY.MM.DD`。
 
+## v26.12.16 - 2026-12-16
+
+### 新增
+
+- Windows x64 目录版支持解压后直接运行本地工作台，包含背包识别与优化、前辈机缘和 QQ Bot。用户数据保存在 `%LOCALAPPDATA%\LaoZu-Toolkit\`，支持从旧试包导入账号、队列和归档图片。
+- Windows 各应用提供 `start.bat`。静态背包和组合静态站可用原生 Emscripten 构建，无需 WSL。
+- 运行 `python new_machine.py` 可生成或定位当前机器的 YAML 配置。Windows 和 Linux 分开保存工具路径，支持临时用环境变量覆盖。
+
+### 变更
+
+- 源码工作台和独立 QQ Bot 将凭据保存到同一份本机 YAML。旧版用户可运行 `python new_machine.py --import-qq` 导入原有配置。Windows 成品使用用户目录下的 `config\environment.yaml`。
+- Windows 发布包使用精简的 OpenCV、无 OpenBLAS 的 NumPy、压缩图片和一张示例截图。源码开发保留官方依赖和全部示例。
+
+### 修复
+
+- Windows 成品在默认端口被占用或系统拒绝绑定时自动选择可用端口，并在控制台显示实际地址。
+- 修复工作台的 QQ Bot 配置弹窗在窄窗口中输入框被裁切、按钮挤占输入区域的问题。
+
 ## v26.12.14 - 2026-12-14
 
 ### 新增

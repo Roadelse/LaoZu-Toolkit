@@ -14,7 +14,6 @@
 //   - 2026-12-07  核对录屏解析中的昵称识别及清除历史。
 //   - 2026-12-07  核对昵称 OCR、原图回查和刷新后的文本持久化。
 //   - 2026-12-07  校验录屏昵称、系统界面字体和属性图标的并集及切换。
-//   - 2026-12-07  覆盖示例 HEVC 录屏及其 66 位前辈。
 const assert = require("node:assert/strict");
 const {execFileSync, spawn} = require("node:child_process");
 const {once} = require("node:events");
@@ -22,13 +21,14 @@ const {readFile} = require("node:fs/promises");
 const {basename, resolve} = require("node:path");
 
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || "playwright");
-const scrolling = process.argv[2] === "--1213";
-const input = resolve(scrolling ? process.argv[3] || "Screenshot/houtian/后天机缘继承列表-1213.mp4" :
-  process.argv[2] || ".local/后天机缘继承列表.mp4");
-const expectedCount = scrolling ? 80 : 66;
 const repo = resolve(__dirname, "../../..");
-execFileSync("bash", [resolve(__dirname, "../prepare-assets.sh")], {stdio: "inherit"});
-const server = spawn(process.env.PYTHON || "python3", ["-u", "-c", `
+const supplied = process.argv[2] === "--1213" ? process.argv[3] : process.argv[2];
+const input = resolve(supplied || resolve(repo, "Screenshot/houtian/后天机缘继承列表-1213.mp4"));
+const expectedCount = 80;
+const python = process.env.PYTHON || process.env.LAOZU_PYTHON || (process.platform === "win32" ? "python" : "python3");
+execFileSync(process.execPath, [resolve(__dirname, "../vendor-build/prepare.mjs")], {stdio: "inherit"});
+execFileSync(python, ["-m", "app.acoppo_assets", "--output", resolve(__dirname, "..")], {cwd: repo, stdio: "inherit"});
+const server = spawn(python, ["-u", "-c", `
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 with ThreadingHTTPServer(("127.0.0.1", 0), SimpleHTTPRequestHandler) as server:
     print(server.server_port, flush=True)
@@ -136,7 +136,7 @@ async function run() {
     assert(profile?.frames > 0 && profile.matchedFrames > 0);
     assert(["webcodecs", "wasm"].includes(profile.decodePath));
     const workerCount = await page.evaluate(() => typeof OffscreenCanvas === "function" ? 4 : 0);
-    if (scrolling && profile.decodePath === "webcodecs") {
+    if (profile.decodePath === "webcodecs") {
       assert(profile.copiedFrames > 0 && profile.skippedFrames > 0, JSON.stringify(profile));
       assert.equal(profile.copiedFrames + profile.skippedFrames, profile.frames);
     }
@@ -161,31 +161,21 @@ async function run() {
     assert.equal(report.gaps, 0);
     assert.doesNotMatch(await page.locator("#ancestor-status").textContent(), /可能漏掉前辈|未确认重叠/);
     assert.equal(cards.length, expectedCount);
-    assert(cards.every(card => card.element && card.portrait && card.slots.every(value => value !== null)));
+    assert(cards.every(card => card.element && card.portrait && card.slots.length === 4 && card.slots.every(value => value !== null)));
     assert(cards.every(card => !("nicknamePixels" in card) &&
       (card.nickname ? !card.nicknameImage : card.nicknameImage?.startsWith("data:image/"))));
     const recognized = cards.filter(card => card.nickname).length;
-    assert(recognized >= (scrolling ? expectedCount : 60), await page.locator("#ancestor-status").textContent());
-    assert.deepEqual(cards.slice(0, 5).map(card => card.nickname), scrolling ?
-      ["火胚限4", "后胚趁虚刀", "后胚御锤体", "后胚趁虚刀", "后胚趁虚刀"] :
-      ["火胚限4", "3回雷神枪", "哪吒火", "后胚", "临时"]);
+    assert(recognized === expectedCount, await page.locator("#ancestor-status").textContent());
+    assert.deepEqual(cards.slice(0, 5).map(card => card.nickname),
+      ["火胚限4", "后胚趁虚刀", "后胚御锤体", "后胚趁虚刀", "后胚趁虚刀"]);
     assert.equal(await page.getByRole("button", {name: "识别昵称", exact: true}).count(), 0);
-    assert.equal(cards.flatMap(card => card.slots).filter(value => value === "empty").length, scrolling ? 64 : 51);
+    assert.equal(cards.flatMap(card => card.slots).filter(value => value === "empty").length, 64);
     assert.deepEqual(cards[0].names, ["剑乐小成", "枪乐通神", "异窍", "刀异双绝"]);
-    if (scrolling) {
-      assert.deepEqual(cards[26].names, ["御道灵种", "逆鳞御胎", "御锤小成", "体育委员"]);
-      assert.deepEqual(cards[29].names, ["基建狂魔", "御窍", "不动如山", "泥地打滚"]);
-      assert.deepEqual(cards.at(-1).names, ["锤幡小成", "empty", "empty", "empty"]);
-      assert.equal(cards[3].nickname, cards[4].nickname);
-      assert.notDeepEqual(cards[3].names, cards[4].names);
-    } else {
-      assert.deepEqual(cards[34].names, ["御道灵种", "御窍", "基建狂魔", "锤道果"]);
-      assert.deepEqual(cards[65].names, ["锤魂撼岳", "empty", "empty", "empty"]);
-      // 两位同名金系前辈的头像和词条不同，连续滚动也应各保存一条。
-      assert.equal(cards[6].element, "金");
-      assert.equal(cards[7].element, "金");
-      assert.notDeepEqual(cards[6].names, cards[7].names);
-    }
+    assert.deepEqual(cards[26].names, ["御道灵种", "逆鳞御胎", "御锤小成", "体育委员"]);
+    assert.deepEqual(cards[29].names, ["基建狂魔", "御窍", "不动如山", "泥地打滚"]);
+    assert.deepEqual(cards.at(-1).names, ["锤幡小成", "empty", "empty", "empty"]);
+    assert.equal(cards[3].nickname, cards[4].nickname);
+    assert.notDeepEqual(cards[3].names, cards[4].names);
 
     await page.reload();
     assert(await ownedToggle.isEnabled());

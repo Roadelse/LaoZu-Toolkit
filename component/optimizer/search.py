@@ -13,7 +13,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from threading import Event, Timer
 import os
+import platform
 import subprocess
+import sys
 import time
 
 from .scoring import SCORE_SCALE, Scoring, evaluate
@@ -43,22 +45,33 @@ def native_binary():
     """
     source = Path(__file__).with_name("bitboard.cpp")
     identity = sha256(source.read_bytes()).hexdigest()[:16]
-    cache = source.parents[1] / ".local" / "optimizer"
-    binary = cache / f"bitboard-{identity}"
+    cache = source.parents[1] / ".local" / "optimizer" / f"{sys.platform}-{platform.machine().lower()}"
+    suffix = ".exe" if os.name == "nt" else ""
+    binary = cache / f"bitboard-{identity}{suffix}"
     if binary.is_file():
         return binary
     cache.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=cache) as temporary:
-        target = Path(temporary) / "bitboard"
-        compiler = os.environ.get("CXX", "g++")
+        target = Path(temporary) / f"bitboard{suffix}"
+        compiler = os.environ.get("CXX") or ("cl.exe" if os.name == "nt" else "g++")
+        if Path(compiler).stem.lower() in {"cl", "clang-cl"}:
+            command = [compiler, "/nologo", "/O2", "/std:c++20", "/EHsc", "/utf-8", "/MT",
+                       f"/Fo{target.with_suffix('.obj')}", f"/Fe{target}", str(source)]
+        else:
+            command = [compiler, "-O3", "-std=c++20", str(source), "-o", str(target)]
         try:
-            subprocess.run([compiler, "-O3", "-std=c++20", str(source), "-o", str(target)],
-                           capture_output=True, text=True, check=True)
+            subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           text=True, errors="replace", check=True)
         except FileNotFoundError as error:
-            raise ValueError(f"深度模式需要 C++20 编译器，找不到 {compiler}") from error
+            raise ValueError(f"优化需要 C++20 编译器，找不到 {compiler}") from error
         except subprocess.CalledProcessError as error:
-            raise ValueError(f"位板求解器编译失败\n{error.stderr.strip()}") from error
-        target.replace(binary)
+            raise ValueError(f"位板求解器编译失败\n{error.stdout.strip()}") from error
+        try:
+            target.replace(binary)
+        except PermissionError:
+            # Windows 不允许替换另一请求刚发布且已在运行的 EXE。
+            if not binary.is_file():
+                raise
     return binary
 
 

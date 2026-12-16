@@ -50,7 +50,7 @@
         </div>
         <div id="external-source" class="external-source" hidden>
           <span id="external-status" role="status"></span>
-          <button id="qq-setup-open" type="button" class="button" hidden>配置 QQ Bot</button>
+          <button id="qq-setup-open" type="button" class="button secondary" hidden>配置 QQ Bot</button>
           <button id="external-open" type="button" class="button" hidden>查看截图</button>
         </div>
         <div id="source-frame" class="source-frame">
@@ -185,14 +185,21 @@
     </div>
   </main>
 
-  <dialog id="qq-setup-dialog" aria-labelledby="qq-setup-title">
+  <dialog id="qq-setup-dialog" aria-labelledby="qq-setup-title" aria-describedby="qq-setup-hint">
     <h2 id="qq-setup-title">配置 QQ Bot</h2>
+    <p id="qq-setup-hint">凭据将保存在本机，保存后自动连接机器人。</p>
     <form id="qq-setup-form">
-      <p><label>AppID <input name="app_id" inputmode="numeric" pattern="[0-9]+" required></label></p>
-      <p><label>AppSecret <input name="app_secret" type="password" autocomplete="off" required></label></p>
+      <label>AppID
+        <input name="app_id" inputmode="numeric" pattern="[0-9]+" placeholder="请输入数字 AppID" required autofocus>
+      </label>
+      <label>AppSecret
+        <input name="app_secret" type="password" autocomplete="off" placeholder="请输入机器人密钥" required>
+      </label>
       <p id="qq-setup-error" role="alert"></p>
-      <button type="submit" class="button">保存并连接</button>
-      <button id="qq-setup-cancel" type="button" class="button">取消</button>
+      <div class="qq-setup-actions">
+        <button id="qq-setup-cancel" type="button" class="button secondary">取消</button>
+        <button type="submit" class="button primary">保存并连接</button>
+      </div>
     </form>
   </dialog>
   <dialog id="help-dialog">

@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.request import urlopen
@@ -54,13 +55,13 @@ def run_logged(args, log_file):
 def build_kernels(app, target, compiler):
     """仅引入 core 和 imgproc，再链接浏览器实际调用的操作。"""
     emcc = Path(shutil.which(compiler) or compiler).resolve()
-    emcmake = emcc.with_name("emcmake")
+    emcmake = emcc.with_name("emcmake.py" if os.name == "nt" else "emcmake")
     if not emcmake.is_file():
         raise ValueError(f"未找到 Emscripten 的 emcmake，请检查 em++ 路径 {emcc}")
     cache = app / ".local"
     cache.mkdir(exist_ok=True)
     source = source_tree(cache)
-    build = cache / f"opencv-{VERSION}-wasm"
+    build = cache / (f"opencv-{VERSION}-wasm-win32" if os.name == "nt" else f"opencv-{VERSION}-wasm")
     disabled = ("BUILD_SHARED_LIBS", "BUILD_TESTS", "BUILD_PERF_TESTS", "BUILD_EXAMPLES", "BUILD_opencv_apps",
                 "BUILD_JAVA", "BUILD_opencv_python2", "BUILD_opencv_python3", "WITH_IPP", "WITH_ITT",
                 "WITH_OPENCL", "WITH_PTHREADS_PF", "WITH_ZLIB", "WITH_QUIRC", "WITH_JPEG", "WITH_PNG",
@@ -77,15 +78,20 @@ def build_kernels(app, target, compiler):
     tool_version = subprocess.check_output([str(emcc), "--version"], text=True)
     signature = json.dumps([configuration, tool_version])
     configured = all((build / name).is_file() for name in ("build.ninja", "CMakeCache.txt"))
-    cache_lines = (build / "CMakeCache.txt").read_text().splitlines() if configured else []
+    # CMake may lowercase only the drive letter in CMAKE_CACHEFILE_DIR.
+    cache_lines = set()
+    if configured:
+        lines = (build / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
+        cache_lines = {os.path.normcase(line) for line in lines}
     relocated = configured and not all(
-        f"{key}:INTERNAL={directory}" in cache_lines
+        os.path.normcase(f"{key}:INTERNAL={directory}") in cache_lines
         for key, directory in (("CMAKE_CACHEFILE_DIR", build), ("CMAKE_HOME_DIRECTORY", source))
     )
     if relocated:
         configuration.insert(2, "--fresh")
     if relocated or not configured or not stamp.is_file() or stamp.read_text() != signature:
-        run_logged(configuration, cache / "opencv-configure.log")
+        command = [sys.executable, *configuration] if os.name == "nt" else configuration
+        run_logged(command, cache / "opencv-configure.log")
         stamp.write_text(signature, encoding="utf-8")
     run_logged(["cmake", "--build", str(build), "--target", "opencv_imgproc", "--parallel",
                 str(min(os.cpu_count() or 2, 10))], cache / "opencv-compile.log")
